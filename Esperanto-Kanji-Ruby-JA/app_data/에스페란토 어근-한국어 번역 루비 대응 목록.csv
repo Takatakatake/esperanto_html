@@ -669,7 +669,7 @@ muel,빻다
 nutr,영양 공급하다
 odor,냄새나다
 rajd,타다
-solv,해결하다
+solv,해결하다;녹이다
 taks,평가하다
 teks,짜다
 tent,유혹하다
@@ -1398,7 +1398,7 @@ vitr,유리
 angul,"각,모퉁이"
 daŭr,지속
 dolor,통증
-gazet,잡지
+gazet,신문;잡지
 kaŭz,원인
 kutim,습관
 minut,분
@@ -1470,7 +1470,7 @@ ombr,그림자
 paĝ,페이지
 pork,돼지
 poŝ,주머니
-radi,선(線)
+radi,광선;무선
 reĝ,왕
 senc,의미
 stel,별
@@ -2103,7 +2103,7 @@ bet,비트(식물)
 buk,버클
 cep,양파
 cir,구두약
-dot,지참금
+dot,지참금·혼인 재산／（비유）자질 등을 부여하다
 eĥ,반향
 fab,잠두
 fac,면
@@ -2115,7 +2115,7 @@ gum,고무
 hal,홀
 jug,멍에
 kal,티눈
-kaz,격
+kaz,격;사례
 kub,입방체
 lad,금속판
 lak,락카
@@ -2455,7 +2455,7 @@ tumult,소동
 turism,관광
 turist,관광객
 vertic,정점
-viktim,희생자
+viktim,제물;희생자
 violon,바이올린
 vulkan,화산
 vultur,독수리
@@ -2591,7 +2591,7 @@ najtingal,나이팅게일
 ortografi,철자법
 parlament,국회
 proletari,프롤레타리아
-propozici,절
+propozici,절;명제
 psikologi,심리학
 suplement,보충
 termometr,온도계
@@ -2704,7 +2704,7 @@ fibr,섬유
 flan,플란
 flok,조각
 flut,플루트
-fraj,알 덩어리
+fraj,물고기·개구리 등의 알 덩어리
 ftiz,폐결핵
 gajl,몰식자
 gips,석고
@@ -4294,7 +4294,7 @@ nekrolog,부고
 nepotism,족벌주의
 nihilism,허무주의
 nihilist,허무주의자
-nostalgi,향수(鄕愁)
+nostalgi,향수·그리움·갈망의 슬픔
 numismat,고전학자
 obligaci,채권
 oligarĥ,과두독재자
@@ -4617,7 +4617,7 @@ arm##,무기
 arm,무기
 fos,파다
 fos##,구멍
-plant,심다
+plant,식물;심다
 plant##,식물
 orient##,방위결정
 orient,동쪽

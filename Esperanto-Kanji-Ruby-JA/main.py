@@ -1,6 +1,9 @@
 # メインの Streamlit アプリ (機能拡充版202502)
 
 import streamlit as st
+import esp_assignment_edition as editions
+import esp_input_state as input_state
+import esp_occurrence_senses as occurrence_senses
 import re
 import io
 import os
@@ -9,10 +12,9 @@ import pandas as pd  # 必要なら使う
 from typing import List, Dict, Tuple, Optional
 import streamlit.components.v1 as components
 
-# Streamlit Cloud等では作業ディレクトリがリポジトリのルート(複数アプリの親)になるため、
-# './app_data/...' の相対パスが解決できずFileNotFoundになる。このスクリプト(アプリ)の
-# 置かれたディレクトリへCWDを固定し、ローカル/Cloudどちらでも相対パスを正しく解決する。
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+# Resolve data from this file without changing Streamlit's working directory.
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(APP_DIR, "app_data")
 
 import multiprocessing
 # multiprocessing時のPicklingError回避のため 'spawn' を明示: streamlitでは必ず必要。
@@ -38,32 +40,9 @@ from esp_text_replacement_module import (
 )
 
 ## 関数のキャッシュを活用することで、デフォルトの置換用JSONファイル(50MB程度)の読み込みを早くする。(約1.0秒→0.5秒 の短縮)
-@st.cache_data
 def load_replacements_lists(json_path: str) -> Tuple[List, List, List]:
-    """
-    JSONファイルをロードし、以下の3つのリストをタプルとして返す:
-      1) replacements_final_list
-      2) replacements_list_for_localized_string
-      3) replacements_list_for_2char
-    """
-    with open(json_path, 'r', encoding='utf-8') as f:
-        data = json.load(f)
+    return editions.load_lists_path(json_path)
 
-    replacements_final_list = data.get(
-        "全域替换用のリスト(列表)型配列(replacements_final_list)", []
-    )
-    replacements_list_for_localized_string = data.get(
-        "局部文字替换用のリスト(列表)型配列(replacements_list_for_localized_string)", []
-    )
-    replacements_list_for_2char = data.get(
-        "二文字词根替换用のリスト(列表)型配列(replacements_list_for_2char)", []
-    )
-
-    return (
-        replacements_final_list,
-        replacements_list_for_localized_string,
-        replacements_list_for_2char,
-    )
 
 # ページ設定
 st.set_page_config(page_title="エスペラント文の注釈ルビ・漢字化ツール", page_icon="📖", layout="wide")
@@ -75,9 +54,15 @@ st.markdown("📘 [**プロジェクト早わかりガイド**](https://takataka
 st.write("---")
 
 # 1) JSONファイル (置換ルール) をロードする (デフォルト or アップロード)
-selected_option = st.radio(
+assignment_edition = editions.select_edition(DATA_DIR)
+_custom_json_sha = None
+_bundled_json_path = None
+_bundled_html_ruby_mode = None
+
+selected_option = input_state.persistent_radio(
     "変換モードを選択:",
-    ("📖 注釈ルビ（語根の上に日本語訳）", "🈶 漢字化（漢字＋語根ルビ）", "✂️ 漢字化・純粋置換（タグなしテキスト）", "📤 自作JSONを使う（上級）")
+    ("📖 注釈ルビ（語根の上に日本語訳）", "🈶 漢字化（漢字＋語根ルビ）", "✂️ 漢字化・純粋置換（タグなしテキスト）", "📤 自作JSONを使う（上級）"),
+    key="_conversion_mode_widget",
 )
 
 st.caption("はじめての方は **「📖 注釈ルビ」のまま**でOKです（原文はそのまま、語根の上に日本語訳が付きます）。")
@@ -92,34 +77,20 @@ replacements_list_for_localized_string: List[Tuple[str, str, str]] = []
 replacements_list_for_2char: List[Tuple[str, str, str]] = []
 
 if selected_option == "📖 注釈ルビ（語根の上に日本語訳）":
-    default_json_path = "./app_data/置換リスト_ルビ.json"
-    try:
-        replacements_final_list, replacements_list_for_localized_string, replacements_list_for_2char = load_replacements_lists(default_json_path)
-        st.success("✅ 注釈ルビモードの準備ができました。このまま下の入力欄に文章を入れて「🔁 変換する」を押してください。")
-    except Exception as e:
-        st.error(f"JSONファイルの読み込みに失敗: {e}")
-        st.stop()
+    _bundled_html_ruby_mode = "annotation"
+    _bundled_json_path = editions.resolve_path(DATA_DIR, "ruby", assignment_edition)
 elif selected_option == "🈶 漢字化（漢字＋語根ルビ）":
-    kanji_json_path = "./app_data/置換リスト_漢字.json"
-    try:
-        replacements_final_list, replacements_list_for_localized_string, replacements_list_for_2char = load_replacements_lists(kanji_json_path)
-        st.success("✅ 漢字化モードの準備ができました（漢字が本文・語根がルビ）。下の入力欄に文章を入れて「🔁 変換する」を押してください。")
-    except Exception as e:
-        st.error(f"漢字化版JSONの読み込みに失敗: {e}")
-        st.stop()
+    _bundled_html_ruby_mode = "kanji"
+    _bundled_json_path = editions.resolve_path(DATA_DIR, "kanji", assignment_edition)
 elif selected_option == "✂️ 漢字化・純粋置換（タグなしテキスト）":
-    pure_json_path = "./app_data/置換リスト_漢字_純粋置換.json"
-    try:
-        replacements_final_list, replacements_list_for_localized_string, replacements_list_for_2char = load_replacements_lists(pure_json_path)
-        st.success("✅ 漢字化・純粋置換モードの準備ができました（タグなしの漢字テキストに変換。例: amikeco → 友性o）。下の入力欄に文章を入れて「🔁 変換する」を押してください。")
-    except Exception as e:
-        st.error(f"純粋置換版JSONの読み込みに失敗: {e}")
-        st.stop()
+    _bundled_json_path = editions.resolve_path(DATA_DIR, "pure", assignment_edition)
 else:
     uploaded_file = st.file_uploader("置換用JSONファイル(.json)をアップロード（ファイル名が『○○(合并3个JSON文件).json』形式のもの）", type="json")
     if uploaded_file is not None:
         try:
             combined_data = json.load(uploaded_file)
+            _custom_json_sha = editions.hashlib.sha256(uploaded_file.getvalue()).hexdigest()
+            st.caption({"JA": "自作JSON本体に割り当て版の選択は適用されません。自動語根補正には共通の最新注釈を使います。", "ZH": "所选分配版本不应用于自定义JSON本体。自动词根校正使用共用的最新注释。", "KO": "선택한 배정 판은 사용자 JSON 자체에 적용되지 않습니다. 자동 어근 보정에는 공통 최신 주석을 사용합니다。"}[editions.language(DATA_DIR)])
             replacements_final_list = combined_data.get(
                 "全域替换用のリスト(列表)型配列(replacements_final_list)", [])
             replacements_list_for_localized_string = combined_data.get(
@@ -141,6 +112,9 @@ else:
         st.warning("JSONファイルがアップロードされていません。処理を停止します。")
         st.stop()
 
+if _bundled_json_path:
+    st.caption("下の入力欄に文章を入れ、「🔁 変換する」を押してください。")
+
 # 1.5) 手動補正(軽量オーバーレイ)を最優先で適用
 #   「語根分解の手動補正」ページで保存した補正(app_data/user_corrections.json)を、
 #   置換用JSONを再生成せずに実行時へ反映する。補正語より長い語を先に置換するよう安全挿入。
@@ -154,10 +128,10 @@ with st.expander("📂 手動補正ファイル(user_corrections.json)を読み�
             _decs = [c.get("decomp") for c in json.load(_cor_up) if isinstance(c, dict) and c.get("decomp")]
             _new = []
             for _dc in _decs:
-                try: _new.append(_ovu.build_correction(_dc, "./app_data"))
+                try: _new.append(_ovu.build_correction(_dc, DATA_DIR, assignment_edition))
                 except Exception: pass
             if _new:
-                _ovu.save_corrections("./app_data", _new)
+                _ovu.save_corrections(DATA_DIR, _new)
             else:
                 st.error("有効な補正が0件でした。『語根分解の手動補正』ページでダウンロードした user_corrections.json かご確認ください（現在の補正は変更していません）。")
             st.session_state["main_cor_loaded"] = getattr(_cor_up, "file_id", True)
@@ -165,29 +139,7 @@ with st.expander("📂 手動補正ファイル(user_corrections.json)を読み�
         except Exception as _e:
             st.error(f"読み込み失敗（{_e}）。『語根分解の手動補正』ページでダウンロードした user_corrections.json かご確認ください。")
 
-try:
-    import esp_overlay_module as _ov
-    _ov_mode = "kanji" if selected_option in ("🈶 漢字化（漢字＋語根ルビ）", "✂️ 漢字化・純粋置換（タグなしテキスト）") else "ruby"
-    _ov_entries_raw = _ov.load_overlay_entries("./app_data", _ov_mode)
-    if selected_option == "✂️ 漢字化・純粋置換（タグなしテキスト）":
-        import re as _re_ov
-        _ov_entries = [[o, _re_ov.sub(r"</?ruby>", "", _re_ov.sub(r"<rt[^>]*>.*?</rt>", "", n, flags=_re_ov.DOTALL | _re_ov.IGNORECASE), flags=_re_ov.IGNORECASE), ph] for o, n, ph in _ov_entries_raw]
-    else:
-        _ov_entries = _ov_entries_raw
-    if _ov_entries and not str(selected_option).startswith("📤"):
-        # 自作JSONモードは形式が不明のため補正オーバーレイ(HTML)は適用しない
-        replacements_final_list = _ov.merge_overlay(replacements_final_list, _ov_entries)
-        st.info(f"語根分解の品質補正データ {len(_ov.load_corrections('./app_data'))} 件を自動適用中です（**操作は不要**。内容は「語根分解の手動補正」ページで確認・編集できます）。")
-except Exception:
-    pass  # オーバーレイは任意機能。失敗しても通常の置換は継続する。
 
-# 2) placeholders (占位符) の読み込み
-placeholders_for_skipping_replacements: List[str] = import_placeholders(
-    './app_data/placeholders_skip.txt'
-)
-placeholders_for_localized_replacement: List[str] = import_placeholders(
-    './app_data/placeholders_localcapture.txt'
-)
 
 st.write("---")
 
@@ -195,7 +147,7 @@ st.write("---")
 # 設定パラメータ (UI) - 高度な設定
 with st.expander("⚙️ 高度な設定(並列処理・通常は変更不要)"):
     st.write("""
-            ここでは、文字列(漢字)置換時に使用する並列処理のプロセス数を決めます。
+            ここでは、文字列(漢字)置換時に使用する並列処理のプロセス数を決めます。  
             """)
     use_parallel = st.checkbox("並列処理を使う", value=False)
     num_processes = st.number_input("同時プロセス数", min_value=2, max_value=2, value=2, step=1)
@@ -231,34 +183,36 @@ else:
     )
     format_type = dict(_FMT_CHOICES)[_sel]
 
-# フォーム外で、変数 processed_text を初期化
+# 入力表示前に、変数 processed_text を初期化
 processed_text = ""
 
 # 4) 入力テキストのソースを選択 (アップロード or テキストエリア)
 st.subheader("入力テキストのソース")
-source_option = st.radio("入力テキストをどうしますか？", ("手動入力", "ファイルアップロード"))
+source_option = input_state.persistent_radio(
+    "入力テキストをどうしますか？",
+    ("手動入力", "ファイルアップロード"),
+    key="_source_option_widget",
+)
 
-uploaded_text = ""
-if source_option == "ファイルアップロード":
-    text_file = st.file_uploader("テキストファイルをアップロード (UTF-8)", type=["txt", "csv", "md"])
+# Source uploads are applied before the editor; invalid files never replace a draft.
+_source_ready = True
+_source_upload_identity = None
+if source_option == 'ファイルアップロード':
+    text_file = st.file_uploader('テキストファイルをアップロード (UTF-8)', type=["txt", "csv", "md"], key="_source_text_upload")
     if text_file is not None:
-        uploaded_text = text_file.read().decode("utf-8", errors="replace")
-        st.info("ファイルを読み込みました。")
+        try:
+            _source_upload_identity = input_state.apply_text_upload(text_file)
+            st.info('ファイルを読み込みました。')
+        except UnicodeDecodeError:
+            _source_ready = False
+            st.error('UTF-8として読み込めないファイルです。入力欄は変更していません。UTF-8で保存し直してアップロードしてください。')
     else:
-        st.warning("テキストファイルがアップロードされていません。手動入力に切り替えるかファイルをアップロードしてください。")
-
-
-# アップロードがあれば、フォーム生成前に session_state へ反映(key バインドの初期値として)
-if uploaded_text:
-    # 同一ファイルの再セットは初回のみ(欄内の手動修正が毎rerunで上書き破棄されるのを防ぐ)
-    _tfid = getattr(text_file, "file_id", True)
-    if st.session_state.get("_last_text_upload") != _tfid:
-        st.session_state["text0_value"] = uploaded_text
-        st.session_state["_last_text_upload"] = _tfid
+        _source_ready = False
+        st.warning('テキストファイルがアップロードされていません。手動入力に切り替えるかファイルをアップロードしてください。')
 
 _c1, _c2 = st.columns([1, 3])
 with _c1:
-    st.button("📝 サンプル文を入力する", on_click=lambda: st.session_state.update(text0_value='Saluton! Ĉu vi jam aŭdis, ke Esperanto estas internacia lingvo? Mi eĉ komencis lerni ĝin hodiaŭ, ĉar la komputilo kaj la telefono faciligas la lernadon. La amikeco inter la popoloj kreskas ĉiutage.'))
+    st.button("📝 サンプル文を入力する", on_click=lambda: input_state.set_text('Saluton! Ĉu vi jam aŭdis, ke Esperanto estas internacia lingvo? Mi eĉ komencis lerni ĝin hodiaŭ, ĉar la komputilo kaj la telefono faciligas la lernadon. La amikeco inter la popoloj kreskas ĉiutage.'))
 with _c2:
     st.caption("はじめての方へ: ボタンを押すとサンプル文が入り、すぐ変換を試せます。")
 
@@ -266,114 +220,182 @@ with _c2:
 if "text0_value" not in st.session_state and "_text0_keep" in st.session_state:
     st.session_state["text0_value"] = st.session_state["_text0_keep"]
 
-with st.form(key='profile_form'):
-    # text_area を key="text0_value" で session_state と双方向バインドする。
-    # 旧方式(value=initial_text で session_state を初期値にする)は、送信時にウィジェットが
-    # value= で前回値に戻され「1つ前の入力で変換される(1ステップ遅延)」バグの原因だった。
-    # key= 方式では送信時に現在の入力がそのまま反映される。
-    text0 = st.text_area(
-        "エスペラントの文章を入力してください",
-        height=150,
-        key="text0_value"
-    )
-    st.session_state["_text0_keep"] = text0  # st.stop経路のwidget cleanup対策(非ウィジェットキーは生存)
-    st.caption("💡 字上符付き文字は **cx / c^ / ĉ** のどの表記でも入力できます(例: sxatas・s^atas・ŝatas)。長文(数千行)は変換に数十秒かかることがあります。")
+# text_area を key="text0_value" で session_state と双方向バインドする。
+# 旧方式(value=initial_text で session_state を初期値にする)は、送信時にウィジェットが
+# value= で前回値に戻され「1つ前の入力で変換される(1ステップ遅延)」バグの原因だった。
+# key= 方式では送信時に現在の入力がそのまま反映される。
+text0 = st.text_area(
+    "エスペラントの文章を入力してください",
+    height=150,
+    key="text0_value",
+    on_change=input_state.remember_text,
+)
+st.session_state["_text0_keep"] = text0  # st.stop経路のwidget cleanup対策(非ウィジェットキーは生存)
+st.caption("💡 字上符付き文字は **cx / c^ / ĉ** のどの表記でも入力できます(例: sxatas・s^atas・ŝatas)。長文(数千行)は変換に数十秒かかることがあります。")
 
-    with st.expander("🔖 一部だけ変換したくない/したい場合(%・@マーカー)"):
-        st.markdown("""
-- `%...%` で囲んだ部分は**変換されず原文のまま**残ります(50文字以内)。
+with st.expander("🔖 一部の変換を調整する(%・@マーカー)"):
+    st.markdown("""
+- `%...%` で囲んだ部分は**語根変換せずに保持**します(同一行・50文字以内。字上符と空白の正規化は行います)。
   例: `%Universala Kongreso% okazos.` → **Universala Kongreso** はそのまま
-- `@...@` で囲んだ部分**だけ**を変換します(18文字以内)。
-  例: `@amiko@ kaj mi` → **amiko** だけ変換
+- `@...@` で囲んだ部分を**局所置換リストで処理し、囲みの@を除きます**(同一行。語の一部分も指定できます)。
+  例: `@semajn@tagoj` → **semajn** をひとまとまりとして局所処理。囲みの外側も通常どおり変換します。
+- メールアドレスの@は囲みとして扱いません。文字列全体をそのまま残す場合は `%...%` を使ってください。
 """)
 
-    letter_type = st.radio('エスペラント文字の表記(出力)', ('ĉ ĝ ĥ ĵ ŝ ŭ (標準)', 'cx gx hx jx sx ux (x形式)', 'c^ g^ h^ j^ s^ u^ (^形式)'))
+letter_type = input_state.persistent_radio(
+    'エスペラント文字の表記(出力)',
+    ('ĉ ĝ ĥ ĵ ŝ ŭ (標準)', 'cx gx hx jx sx ux (x形式)', 'c^ g^ h^ j^ s^ u^ (^形式)'),
+    key="_letter_type_widget",
+)
 
-    submit_btn = st.form_submit_button('🔁 変換する', type="primary")
+_explicit_occurrences, _sense_settings = occurrence_senses.select_occurrences(
+    text0, DATA_DIR, assignment_edition, bool(_bundled_json_path), format_type,
+)
+_current_input_signature = input_state.input_signature(text0, source_option, _source_upload_identity)
+submit_btn = st.button('🔁 変換する', type="primary", key="convert_text", disabled=not _source_ready)
 
 
-    if submit_btn and not (text0 or "").strip():
-        st.warning("テキストが空です。エスペラント文を入力してから「変換する」を押してください。")
-        st.stop()
+if submit_btn and not (text0 or "").strip():
+    st.warning("テキストが空です。エスペラント文を入力してから「変換する」を押してください。")
+    st.stop()
 
-    if submit_btn:
-        # text0 は key="text0_value" で session_state と双方向バインド済み。
-        # ここで手動代入するとウィジェット生成後の session_state 変更となりエラーになるため行わない。
 
-        if use_parallel:
-            processed_text = parallel_process(
-                text=text0,
-                num_processes=num_processes,
-                placeholders_for_skipping_replacements=placeholders_for_skipping_replacements,
-                replacements_list_for_localized_string=replacements_list_for_localized_string,
-                placeholders_for_localized_replacement=placeholders_for_localized_replacement,
-                replacements_final_list=replacements_final_list,
-                replacements_list_for_2char=replacements_list_for_2char,
-                format_type=format_type
-            )
-        else:
-            processed_text = orchestrate_comprehensive_esperanto_text_replacement(
-                text=text0,
-                placeholders_for_skipping_replacements=placeholders_for_skipping_replacements,
-                replacements_list_for_localized_string=replacements_list_for_localized_string,
-                placeholders_for_localized_replacement=placeholders_for_localized_replacement,
-                replacements_final_list=replacements_final_list,
-                replacements_list_for_2char=replacements_list_for_2char,
-                format_type=format_type
-            )
-
-        # 1パス目に「先頭1字孤立」過分解(子音1字の遊離: fero->f/er/o 等)があれば、
-        # 自動補正を最優先でmergeして2パス目を描画(機構レベルで欠陥クラスを一掃)。
-        # 孤立が無ければ何もしない(通常テキストは大半がこれ)。
+def convert_submitted_text(
+    text0, uploaded_rules, *, bundled_path, assignment_edition, selected_option,
+    format_type, letter_type, use_parallel, num_processes, explicit_occurrences,
+):
+    if bundled_path:
         try:
-            import esp_overlay_module as _ovx
-            _afmode = "kanji" if selected_option in ("🈶 漢字化（漢字＋語根ルビ）", "✂️ 漢字化・純粋置換（タグなしテキスト）") else "ruby"  # sample_btn_marker
-            _auto_strip_pure = (selected_option == "✂️ 漢字化・純粋置換（タグなしテキスト）")
-            _auto = _ovx.auto_overlay_entries(processed_text, "./app_data", _afmode)
-            if _auto and _auto_strip_pure:
-                import re as _re_af
-                _auto = [[o, _re_af.sub(r"</?ruby>", "", _re_af.sub(r"<rt[^>]*>.*?</rt>", "", n, flags=_re_af.DOTALL | _re_af.IGNORECASE), flags=_re_af.IGNORECASE), ph] for o, n, ph in _auto]
-            if _auto:
-                _GGx = _ovx.merge_overlay(replacements_final_list, _auto)
-                if use_parallel:
-                    processed_text = parallel_process(
-                        text=text0, num_processes=num_processes,
-                        placeholders_for_skipping_replacements=placeholders_for_skipping_replacements,
-                        replacements_list_for_localized_string=replacements_list_for_localized_string,
-                        placeholders_for_localized_replacement=placeholders_for_localized_replacement,
-                        replacements_final_list=_GGx,
-                        replacements_list_for_2char=replacements_list_for_2char,
-                        format_type=format_type)
-                else:
-                    processed_text = orchestrate_comprehensive_esperanto_text_replacement(
-                        text=text0,
-                        placeholders_for_skipping_replacements=placeholders_for_skipping_replacements,
-                        replacements_list_for_localized_string=replacements_list_for_localized_string,
-                        placeholders_for_localized_replacement=placeholders_for_localized_replacement,
-                        replacements_final_list=_GGx,
-                        replacements_list_for_2char=replacements_list_for_2char,
-                        format_type=format_type)
+            replacements_final_list, replacements_list_for_localized_string, replacements_list_for_2char = load_replacements_lists(bundled_path)
+        except Exception as e:
+            st.error(f"変換用の辞書を読み込めませんでした：{e}")
+            st.stop()
+    else:
+        replacements_final_list, replacements_list_for_localized_string, replacements_list_for_2char = uploaded_rules
+
+    reviewed_local_decompositions = bool(
+        bundled_path and editions.supports_reviewed_local_decompositions(bundled_path)
+    )
+
+    if bundled_path:
+        try:
+            import esp_overlay_module as _ov
+            _ov_mode = "kanji" if selected_option in ("🈶 漢字化（漢字＋語根ルビ）", "✂️ 漢字化・純粋置換（タグなしテキスト）") else "ruby"
+            _ov_entries_raw = _ov.load_overlay_entries(DATA_DIR, _ov_mode, assignment_edition)
+            if selected_option == "✂️ 漢字化・純粋置換（タグなしテキスト）":
+                import re as _re_ov
+                _ov_entries = [[o, _re_ov.sub(r"</?ruby>", "", _re_ov.sub(r"<rt[^>]*>.*?</rt>", "", n, flags=_re_ov.DOTALL | _re_ov.IGNORECASE), flags=_re_ov.IGNORECASE), ph] for o, n, ph in _ov_entries_raw]
+            else:
+                _ov_entries = _ov_entries_raw
+            if _ov_entries:
+                # 自作JSONモードは形式が不明のため補正オーバーレイ(HTML)は適用しない
+                replacements_final_list = _ov.merge_overlay(replacements_final_list, _ov_entries)
+                st.info(f"語根分解の品質補正データ {len(_ov.load_corrections(DATA_DIR))} 件を自動適用中です（**操作は不要**。内容は「語根分解の手動補正」ページで確認・編集できます）。")
         except Exception:
-            pass  # 自動補正は任意。失敗しても1パス目の結果をそのまま使う。
+            pass  # オーバーレイは任意機能。失敗しても通常の置換は継続する。
 
-        # letter_typeに応じて再変換
-        if letter_type == 'ĉ ĝ ĥ ĵ ŝ ŭ (標準)':
-            processed_text = replace_esperanto_chars(processed_text, x_to_circumflex)
-            processed_text = replace_esperanto_chars(processed_text, hat_to_circumflex)
-        elif letter_type == 'cx gx hx jx sx ux (x形式)':
-            processed_text = replace_esperanto_chars(processed_text, circumflex_to_x)
-            processed_text = replace_esperanto_chars(processed_text, hat_to_x)
-        elif letter_type == 'c^ g^ h^ j^ s^ u^ (^形式)':
-            processed_text = replace_esperanto_chars(processed_text, x_to_hat)
-            processed_text = replace_esperanto_chars(processed_text, circumflex_to_hat)
+    placeholders_for_skipping_replacements: List[str] = import_placeholders(
+        os.path.join(DATA_DIR, 'placeholders_skip.txt')
+    )
+    placeholders_for_localized_replacement: List[str] = import_placeholders(
+        os.path.join(DATA_DIR, 'placeholders_localcapture.txt')
+    )
 
-        processed_text = apply_ruby_html_header_and_footer(processed_text, format_type)
+    if use_parallel:
+        processed_text = parallel_process(
+            text=text0,
+            num_processes=num_processes,
+            placeholders_for_skipping_replacements=placeholders_for_skipping_replacements,
+            replacements_list_for_localized_string=replacements_list_for_localized_string,
+            placeholders_for_localized_replacement=placeholders_for_localized_replacement,
+            replacements_final_list=replacements_final_list,
+            replacements_list_for_2char=replacements_list_for_2char,
+            format_type=format_type,
+            reviewed_local_decompositions=reviewed_local_decompositions,
+            explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition
+        )
+    else:
+        processed_text = orchestrate_comprehensive_esperanto_text_replacement(
+            text=text0,
+            placeholders_for_skipping_replacements=placeholders_for_skipping_replacements,
+            replacements_list_for_localized_string=replacements_list_for_localized_string,
+            placeholders_for_localized_replacement=placeholders_for_localized_replacement,
+            replacements_final_list=replacements_final_list,
+            replacements_list_for_2char=replacements_list_for_2char,
+            format_type=format_type,
+            reviewed_local_decompositions=reviewed_local_decompositions,
+            explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition
+        )
 
-        # 結果を session_state に保存（再実行で消えない＋結果を編集可能にするため）
-        st.session_state["result_html"] = processed_text
-        st.session_state["edited_html"] = processed_text          # 編集用の初期値＝生成結果
-        st.session_state["result_is_html"] = ("HTML" in format_type)
-        st.toast("✅ 変換が完了しました。下に結果が表示されています。")
+    # 1パス目に「先頭1字孤立」過分解(子音1字の遊離: fero->f/er/o 等)があれば、
+    # 自動補正を最優先でmergeして2パス目を描画(機構レベルで欠陥クラスを一掃)。
+    # 孤立が無ければ何もしない(通常テキストは大半がこれ)。
+    try:
+        import esp_overlay_module as _ovx
+        _afmode = "kanji" if selected_option in ("🈶 漢字化（漢字＋語根ルビ）", "✂️ 漢字化・純粋置換（タグなしテキスト）") else "ruby"  # sample_btn_marker
+        _auto_strip_pure = (selected_option == "✂️ 漢字化・純粋置換（タグなしテキスト）")
+        correction_edition = assignment_edition if bundled_path else "current"
+        _auto = _ovx.auto_overlay_entries(processed_text, DATA_DIR, _afmode, correction_edition)
+        if _auto and _auto_strip_pure:
+            import re as _re_af
+            _auto = [[o, _re_af.sub(r"</?ruby>", "", _re_af.sub(r"<rt[^>]*>.*?</rt>", "", n, flags=_re_af.DOTALL | _re_af.IGNORECASE), flags=_re_af.IGNORECASE), ph] for o, n, ph in _auto]
+        if _auto:
+            _GGx = _ovx.merge_overlay(replacements_final_list, _auto)
+            if use_parallel:
+                processed_text = parallel_process(
+                    text=text0, num_processes=num_processes,
+                    placeholders_for_skipping_replacements=placeholders_for_skipping_replacements,
+                    replacements_list_for_localized_string=replacements_list_for_localized_string,
+                    placeholders_for_localized_replacement=placeholders_for_localized_replacement,
+                    replacements_final_list=_GGx,
+                    replacements_list_for_2char=replacements_list_for_2char,
+                    format_type=format_type,
+                    reviewed_local_decompositions=reviewed_local_decompositions,
+                    explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition)
+            else:
+                processed_text = orchestrate_comprehensive_esperanto_text_replacement(
+                    text=text0,
+                    placeholders_for_skipping_replacements=placeholders_for_skipping_replacements,
+                    replacements_list_for_localized_string=replacements_list_for_localized_string,
+                    placeholders_for_localized_replacement=placeholders_for_localized_replacement,
+                    replacements_final_list=_GGx,
+                    replacements_list_for_2char=replacements_list_for_2char,
+                    format_type=format_type,
+                    reviewed_local_decompositions=reviewed_local_decompositions,
+                    explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition)
+    except Exception:
+        pass  # 自動補正は任意。失敗しても1パス目の結果をそのまま使う。
+
+    # letter_typeに応じて再変換
+    if letter_type == 'ĉ ĝ ĥ ĵ ŝ ŭ (標準)':
+        processed_text = replace_esperanto_chars(processed_text, x_to_circumflex)
+        processed_text = replace_esperanto_chars(processed_text, hat_to_circumflex)
+    elif letter_type == 'cx gx hx jx sx ux (x形式)':
+        processed_text = replace_esperanto_chars(processed_text, circumflex_to_x)
+        processed_text = replace_esperanto_chars(processed_text, hat_to_x)
+    elif letter_type == 'c^ g^ h^ j^ s^ u^ (^形式)':
+        processed_text = replace_esperanto_chars(processed_text, x_to_hat)
+        processed_text = replace_esperanto_chars(processed_text, circumflex_to_hat)
+
+    return apply_ruby_html_header_and_footer(processed_text, format_type)
+
+
+if submit_btn:
+    processed_text = convert_submitted_text(
+        text0, (replacements_final_list, replacements_list_for_localized_string, replacements_list_for_2char),
+        bundled_path=_bundled_json_path, assignment_edition=assignment_edition, selected_option=selected_option,
+        format_type=format_type, letter_type=letter_type, use_parallel=use_parallel,
+        num_processes=num_processes, explicit_occurrences=_explicit_occurrences,
+    )
+
+    # 結果を session_state に保存（再実行で消えない＋結果を編集可能にするため）
+    st.session_state["result_html"] = processed_text
+    st.session_state["result_input_signature"] = _current_input_signature
+    st.session_state["_edited_html_keep"] = processed_text
+    st.session_state["result_assignment_metadata"] = editions.result_metadata(DATA_DIR, assignment_edition, _custom_json_sha, {"mode": selected_option, "format": format_type, "letters": letter_type, "senses": _sense_settings})
+    st.session_state["edited_html"] = processed_text          # 編集用の初期値＝生成結果
+    st.session_state["result_is_html"] = ("HTML" in format_type)
+    st.toast("✅ 変換が完了しました。下に結果が表示されています。")
 
 # =========================================
 # フォーム外の処理: 結果のプレビュー・編集・ダウンロード
@@ -382,11 +404,21 @@ def _reset_edited_html():
     # 「編集を破棄」用コールバック（ウィジェット生成後に session_state を変更すると
     #  エラーになるため、コールバック内で生成結果へ戻す）
     st.session_state["edited_html"] = st.session_state.get("result_html", "")
+    st.session_state["_edited_html_keep"] = st.session_state["edited_html"]
 
-if st.session_state.get("result_html"):
+_result_meta = st.session_state.get("result_assignment_metadata")
+_matching_input = _source_ready and st.session_state.get("result_input_signature") == _current_input_signature
+_matching_result = bool(_result_meta) and _matching_input and editions.result_matches(_result_meta, DATA_DIR, assignment_edition, _custom_json_sha, {"mode": selected_option, "format": format_type, "letters": letter_type, "senses": _sense_settings})
+if st.session_state.get("result_html") and not _matching_result:
+    if not _matching_input:
+        st.info('入力または入力方法が変わりました。もう一度変換してから保存してください。')
+    else:
+        editions.stale_result_notice(DATA_DIR, _result_meta)
+
+if st.session_state.get("result_html") and _matching_result:
     # st.stop()経路(自作JSON未アップロード等)のwidget cleanupで edited_html が消えた場合の再シード
     if "edited_html" not in st.session_state:
-        st.session_state["edited_html"] = st.session_state["result_html"]
+        st.session_state["edited_html"] = st.session_state.get("_edited_html_keep", st.session_state["result_html"])
     st.caption("**結果の見方**: 「HTMLプレビュー」タブが完成イメージです（各語根の上の小さい文字が日本語訳のルビ）。"
                "「HTMLソース（編集可）」タブは中身のHTML文字列で、ブログ等への貼り付けや直接修正ができます。"
                "修正はプレビューとダウンロードに反映されます（再変換すると生成結果に戻ります）。")
@@ -414,6 +446,7 @@ if st.session_state.get("result_html"):
             st.text_area(
                 "出力HTMLを直接編集できます（編集後、プレビューとダウンロードに反映されます）",
                 key="edited_html",
+                on_change=input_state.remember_edited_text,
                 height=300
             )
             st.button("編集を破棄して生成結果に戻す", on_click=_reset_edited_html)
@@ -423,17 +456,24 @@ if st.session_state.get("result_html"):
         with tab3_list[0]:
             st.code(preview_text, language=None)
         with tab3_list[1]:
-            st.text_area("出力を直接編集できます", key="edited_html", height=300)
+            st.text_area("出力を直接編集できます", key="edited_html", on_change=input_state.remember_edited_text, height=300)
             st.button("編集を破棄して生成結果に戻す", on_click=_reset_edited_html)
         download_name = "置換結果.txt"
 
-    download_data = current_html.encode('utf-8')
-    st.download_button(
-        label="置換結果のダウンロード（編集を反映）",
-        data=download_data,
-        file_name=download_name,
-        mime="text/html"
-    )
+    _extension = "html" if st.session_state.get("result_is_html") else "txt"
+    download_name = editions.download_filename(os.path.splitext(download_name)[0], _result_meta, _extension)
+    _download_text = (editions.html_download_document(
+        _result_meta, current_html, st.session_state["result_html"], _bundled_html_ruby_mode,
+    ) if _extension == "html" else current_html)
+    download_data = _download_text.encode('utf-8')
+    if st.button("保存内容を確認", key="confirm_download"):
+        input_state.confirm_download(
+            text=current_html, data=download_data, filename=download_name,
+            is_html=(_extension == "html"),
+            edition_label=_result_meta["edition_label"],
+            title="保存する内容", content_label="保存するテキスト",
+            download_label="置換結果のダウンロード（編集を反映）",
+        )
     st.caption("※ ダウンロードした .html ファイルは、**ダブルクリックするとブラウザでルビ付きのまま**開けます。Word等に貼りたい場合はブラウザで開いてからコピーしてください。")
     st.page_link("pages/1_🔧_語根分解の手動補正.py", label="🔧 分解がおかしい箇所があった → 手動補正ページで直す(即反映)")
 

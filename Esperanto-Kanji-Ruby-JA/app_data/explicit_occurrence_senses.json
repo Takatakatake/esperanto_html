@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "policy": "Use only explicit selections in bundled dictionaries. Achaean is available in both editions, mineral nefrit in the current edition.",
+  "senses": [
+    {
+      "sense_key": "nefrit.mineral",
+      "root": "nefrit",
+      "display": "软玉ᴺ",
+      "edition": "current",
+      "selection": "explicit_occurrence",
+      "default_display": "肾ᴺ炎ᵀ",
+      "reserved_bare": "软玉",
+      "annotations": {
+        "JA": "軟玉",
+        "ZH": "软玉",
+        "KO": "연옥"
+      }
+    },
+    {
+      "sense_key": "ake.achaean",
+      "root": "ake",
+      "display": null,
+      "edition": "both",
+      "selection": "explicit_occurrence",
+      "annotations": {
+        "JA": "アカイア人",
+        "ZH": "亚该亚人",
+        "KO": "아카이아인"
+      }
+    }
+  ]
+}
