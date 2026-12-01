@@ -1,0 +1,4 @@
+/book_tools/** -text
+/Esperanto-Kanji-Ruby-JA/app_data/** -text
+/assignment_editions/legacy/** -text
+/references/** -text

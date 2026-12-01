@@ -422,7 +422,7 @@ dezir,(を)望む
 labor,働く
 milit,戦争する
 montr,(を)示す
-parol,話しをする
+parol,話す
 ricev,(を)受取る
 skrib,(を)書く
 ŝajn,(~と)見える
@@ -669,7 +669,7 @@ muel,(を粉に)挽く
 nutr,(を)養う
 odor,臭う
 rajd,乗って行く
-solv,(を)解決する
+solv,解決;溶かす
 taks,(を)評価する
 teks,(を)織る
 tent,(を)誘惑する
@@ -1398,7 +1398,7 @@ vitr,ガラス
 angul,角
 daŭr,継続
 dolor,痛み
-gazet,雑誌
+gazet,新聞・雑誌
 kaŭz,原因
 kutim,習慣
 minut,(時間の)分
@@ -1470,7 +1470,7 @@ ombr,かげ
 paĝ,ページ
 pork,[動]豚
 poŝ,ポケット
-radi,[理]線
+radi,光線・無線
 reĝ,王
 senc,意味
 stel,星
@@ -2103,7 +2103,7 @@ bet,ビート
 buk,バックル
 cep,玉ネギ
 cir,靴墨
-dot,持参金
+dot,持参金・婚姻財産／（転義）資質などを与える
 eĥ,反響
 fab,ソラマメ
 fac,[理]面
@@ -2115,7 +2115,7 @@ gum,ゴム
 hal,ホール
 jug,くびき
 kal,[病]たこ
-kaz,[文]格
+kaz,格・事例
 kub,立方体
 lad,ブリキ板
 lak,ラッカー
@@ -2455,7 +2455,7 @@ tumult,騒動
 turism,観光
 turist,観光客
 vertic,[数]頂点
-viktim,[宗]いけにえ
+viktim,いけにえ;犠牲者
 violon,[楽]バイオリン
 vulkan,[地]火山
 vultur,[鳥]ハゲタカ
@@ -2591,7 +2591,7 @@ najtingal,[鳥]ナイチンゲール
 ortografi,[文]正書法
 parlament,国会
 proletari,プロレタリア
-propozici,[文]文
+propozici,節;命題
 psikologi,心理学
 suplement,補足
 termometr,温度計
@@ -2704,7 +2704,7 @@ fibr,繊維
 flan,[菓]フラン
 flok,片
 flut,[楽]フルート
-fraj,[生]卵塊
+fraj,魚・カエルなどの卵の集まり
 ftiz,[病]肺結核
 gajl,[植]五倍子
 gips,石膏
@@ -2798,7 +2798,7 @@ talp,[動]モグラ
 tetr,クロライチョウ
 tibi,[解]頚骨
 tili,ボダイジュ
-tine,[虫]衣魚
+tine,[虫]イガ
 torf,[鉱]泥炭
 trab,[建]はり
 tref,クラブ
@@ -4294,7 +4294,7 @@ nekrolog,死亡記事
 nepotism,縁者びいき
 nihilism,ニヒリズム
 nihilist,ニヒリスト
-nostalgi,郷愁
+nostalgi,郷愁・懐かしさや憧れに伴う悲しさ
 numismat,古銭学者
 obligaci,[商]債券
 oligarĥ,[政]少数独裁者
@@ -4617,7 +4617,7 @@ arm##,(に)武装させる
 arm,武器;武装
 fos,(を)掘る
 fos##,(地面の)穴
-plant,(を)植える;植物
+plant,植物;植える
 plant##,植物
 orient##,方位定める;東
 orient,方位定める;東
@@ -7532,7 +7532,7 @@ solfatar,硫気孔
 somateri,ケワタガモ属
 spargani,ミクリ属
 specifik,明示
-spermati,精子
+spermati,植物の不動性生殖細胞
 spermore,精液漏
 spicberg,スピッツベルゲン
 spirator,吸入器
@@ -8309,7 +8309,7 @@ forming,フォルミンクス
 forniks,円蓋
 forsiti,レンギョウ
 fortran,フォートラン
-fortres,要塞
+fortres,大規模で堅固な要塞
 fosfoni,ホスホニウム
 fragari,オランダイチゴ属
 fragmit,ヨシ
@@ -8752,7 +8752,7 @@ kongest,鬱血
 konifer,針葉樹
 konklav,コンクラーベ
 konsign,委託販売
-konsili,助言する
+konsili,評議会
 konsome,コンソメ
 konstip,便秘
 kontoid,子音的音
@@ -9502,7 +9502,7 @@ spaniel,スパニエル
 spartak,スパルタクス
 spatang,ブンブク属
 spergul,オオツメクサ属
-spermat,精子
+spermat,精子／種子（複合語要素）
 spermin,スペルミン
 spindel,スピンドル
 spionit,スパイ妄想
@@ -10869,7 +10869,7 @@ karbaz,カルバジル
 karben,カルベン
 karbol,石炭酸
 karbur,浸炭
-karcin,イソガニ属
+karcin,ミドリガニの仲間
 kardan,カルダン
 kardif,カーディフ
 kardin,蝶番
@@ -11718,7 +11718,7 @@ public,時評
 pudend,陰部
 pulard,肥育雌鶏
 pulman,プルマン車
-pumili,ハイマツ
+pumili,ムゴマツ
 punkci,穿刺
 putrin,プトレシン
 puŝkin,プーシキン
@@ -13032,7 +13032,7 @@ grajp,湾曲材
 grakk,グラックス兄弟
 grapl,四爪錨
 graŭl,唸る
-greft,移植
+greft,接ぎ木／組織・器官の移植
 grejs,砂岩
 griot,サワーチェリー
 grizu,坑内ガス
@@ -13630,7 +13630,7 @@ meteo,気象
 metil,メチル
 metop,メトープ
 metri,測定
-metro,メートル
+metro,地下鉄
 meĥan,機械
 micel,ミセル
 micen,クヌギタケ
@@ -14000,7 +14000,7 @@ rabet,欠き溝
 racem,ラセミ
 racin,ラシーヌ
 radar,歯車装置
-radio,光線
+radio,光線・無線
 radon,ラドン
 rajon,レーヨン
 raked,ラケット
@@ -16327,7 +16327,7 @@ aha,ははあ
 ain,アイヌ
 air,コメススキ
 ais,国際科学アカデミー
-ake,アカイア人
+ake,ナマケモノ
 alb,アルバ
 alf,ハネガヤ
 alm,ウェブ
@@ -16690,7 +16690,7 @@ old,老いた
 olg,オリガ
 oms,世界保健機関
 onj,おばちゃん
-onk,腫瘍
+onk,腫瘍（特に悪性）
 opo,臓器
 opt,視力
 orb,軌道面
@@ -16951,3 +16951,5 @@ zo,動物園
 ŝŝ,シッ
 ŭo,ウォー
 iĉ,男性
+spermatocit,精母細胞
+spermatogenez,精子形成

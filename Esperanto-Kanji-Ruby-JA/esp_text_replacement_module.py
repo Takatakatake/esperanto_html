@@ -112,9 +112,479 @@ def create_replacements_list_for_intact_parts(text: str, placeholders: List[str]
             break  # プレースホルダーが足りなくなった場合は終了
     return replacements_list_for_intact_parts
 
-# '@'で囲まれた18文字(PEJVOに収録されている最長語根の文字数)以内の部分を同定し、局所的な文字列(漢字)置換を実行するための関数群
-# 関数外（モジュールのグローバルスコープ）でコンパイル
-AT_PATTERN = re.compile(r'(?<![A-Za-z0-9])@(.{1,18}?)@(?![A-Za-z0-9])')  # 英数字密着の@(メールアドレス等)はマーカー不成立
+# Paired @ markers may enclose part of a word or a whole single-line phrase.
+# Mask email-address @ characters only while finding marker spans; keep the
+# actual input untouched. A neighboring valid marker must still be recognized.
+AT_PATTERN = re.compile(r'@([^@\r\n]+)@')
+_EMAIL_PATTERN = re.compile(
+    r"(?<![\w@.+-])[\w.!#$%&'*+/=?^`{|}~-]+@(?:(?:[\w-]+\.)+[\w-]+(?![\w-])|[\w-]+(?![\w@.-]))"
+)
+
+
+def _at_enclosed_matches(text, protected_tokens=()):
+    masked = list(text)
+    # A generated %123% before @o must not become a synthetic email address
+    # and hide the closing marker in a selected @nefrit@o occurrence.
+    email_source = text
+    for token in protected_tokens:
+        email_source = email_source.replace(token, '\x00' * len(token))
+    for address in _EMAIL_PATTERN.finditer(email_source):
+        masked[address.start() + address.group().index('@')] = '\x00'
+    return list(AT_PATTERN.finditer(''.join(masked)))
+
+
+def _escape_input_symbols(text):
+    # Numeric references have no letters that could be mistaken for Esperanto
+    # roots (unlike the 'am' in '&amp;'). Restore conventional entities last.
+    return text.replace('&', '&#38;').replace('<', '&#60;').replace('>', '&#62;')
+
+
+def _marker_tokens(placeholders, marker, source, used):
+    from itertools import chain, count
+    fallback = (f'{marker}{1000000000 + i}{marker}' for i in count())
+    for token in chain(placeholders, fallback):
+        if token and token not in source and token not in used:
+            used.add(token)
+            yield token
+
+
+def _capture_marker_spans(text, matches, tokens, render, overrides=None):
+    pieces, captured, end = [], [], 0
+    for match in matches:
+        token = next(tokens)
+        payload = text[match.start(1):match.end(1)]
+        pieces.extend((text[end:match.start()], token))
+        rendered = overrides[match.start()] if overrides and match.start() in overrides else render(payload)
+        captured.append((token, rendered))
+        end = match.end()
+    pieces.append(text[end:])
+    return ''.join(pieces), captured
+
+
+# Only these exact lowercase @ payloads were reviewed. Their renderings come
+# from the selected local atoms, preserving that language's glosses and IDs.
+_REVIEWED_LOCAL_DECOMPOSITIONS = {
+    "greganta": ("greg", "ant", "a"),
+    "preganta": ("preg", "ant", "a"),
+}
+
+
+# This independent root has no kanji assignment. Preserve it only for complete
+# reviewed @ payloads; prefer the selected local atom when it supplies a gloss.
+# Standard endings and the existing lower/title/upper spellings are explicit.
+# Phrases, compounds, arbitrary prefixes and custom/default JSON are unchanged.
+_REVIEWED_LOCAL_ATOMIC_FORMS = {
+    form: (form[:len("stalagmit")], form[len("stalagmit"):])
+    for ending in ("", "o", "oj", "on", "ojn", "a", "aj", "an", "ajn",
+                   "e", "en", "i", "as", "is", "os", "us", "u")
+    for word in ("stalagmit" + ending,)
+    for form in (word, word.capitalize(), word.upper())
+}
+
+
+def _reviewed_local_atomic_renderings(payloads, local_rules, enabled=False):
+    wanted = set(payloads) & _REVIEWED_LOCAL_ATOMIC_FORMS.keys() if enabled else set()
+    if not wanted:
+        return {}
+    needed = {_REVIEWED_LOCAL_ATOMIC_FORMS[word][0] for word in wanted}
+    atoms = {}
+    for old, new, _ in local_rules:
+        if old in needed:
+            if not isinstance(new, str) or not new or (old in atoms and atoms[old] != new):
+                raise ValueError("Conflicting or empty reviewed atomic root: " + old)
+            atoms[old] = new
+    # Existing annotated roots keep their established ending annotations too.
+    return {word: atoms[root] + safe_replace(ending, local_rules) if root in atoms else word
+            for word in wanted
+            for root, ending in (_REVIEWED_LOCAL_ATOMIC_FORMS[word],)}
+
+
+# A bare @ego@ explicitly chooses the independent self-root. Do not change
+# local ego rules globally: @grandego@ needs grand + eg + o, not grand + ego.
+# Reuse the selected edition's correct egoo anchor only for these exact payloads.
+def _reviewed_exact_ego_renderings(payloads, local_rules, global_rules, enabled=False):
+    wanted = set(payloads) & {"ego", "Ego", "EGO"} if enabled else set()
+    if not wanted:
+        return {}
+    overrides = {}
+    manual_words = set()
+    for old, new, placeholder in global_rules:
+        if re.fullmatch(r"\$9\d{6}\$", placeholder.strip(" ")):
+            key = old.strip(" ")
+            manual_words.add(key)
+            if key in wanted:
+                overrides.setdefault(key, new.strip(' '))
+    local_atoms = {old: new for old, new, _ in local_rules if old in wanted}
+    # A correction for egoo must not become a correction for @ego@. Use only
+    # unshadowed built-in noun forms; never strip a suffix from custom text.
+    anchors = {}
+    for word in wanted - overrides.keys():
+        for suffix in ("o", "on", "oj", "ojn"):
+            ending = suffix.upper() if word.isupper() else suffix
+            if word + ending not in manual_words:
+                anchors[word + ending] = (word, ending)
+    result = dict(overrides)
+    for old, new, _ in global_rules:
+        if old not in anchors:
+            continue
+        word, ending = anchors[old]
+        if not new.endswith(ending) or len(new) <= len(ending):
+            raise ValueError("Missing reviewed ego noun ending: " + old)
+        atom = new[:-len(ending)]
+        # Correct annotation-local atoms keep their original formatting/gloss.
+        local = local_atoms.get(word, "")
+        parsed = re.fullmatch(r"<ruby>(.*?)<rt[^>]*>(.*?)</rt></ruby>", local, re.S)
+        if parsed and word in (parsed[1], parsed[2]):
+            atom = local
+        if word in result and result[word] != atom:
+            raise ValueError("Conflicting reviewed ego anchor: " + word)
+        result[word] = atom
+    # If every anchor was manually replaced, retain the existing local path.
+    # Do not guess a root from user-authored text or make conversion fail.
+    return result
+
+
+def _reviewed_local_renderings(payloads, local_rules, enabled=False):
+    atomic = _reviewed_local_atomic_renderings(payloads, local_rules, enabled)
+    wanted = set(payloads) & _REVIEWED_LOCAL_DECOMPOSITIONS.keys() if enabled else set()
+    if not wanted:
+        return atomic
+    needed = {root for word in wanted for root in _REVIEWED_LOCAL_DECOMPOSITIONS[word][:-1]}
+    roots = {}
+    for old, new, _ in local_rules:
+        if old in needed:
+            if not isinstance(new, str) or not new or (old in roots and roots[old] != new):
+                raise ValueError("Conflicting or empty reviewed local root: " + old)
+            roots[old] = new
+    if set(roots) != needed:
+        raise ValueError("Missing reviewed local roots: " + repr(sorted(needed - roots.keys())))
+    return {**atomic, **{word: "".join(roots[root] for root in _REVIEWED_LOCAL_DECOMPOSITIONS[word][:-1])
+                  + _REVIEWED_LOCAL_DECOMPOSITIONS[word][-1] for word in wanted}}
+
+
+# These repairs are restricted to reviewed whole words and their ordinary
+# endings. They do not change root tables, custom JSON, arbitrary compounds,
+# or the conjunction 'ĉar'. All kanji/identifiers come from the selected data.
+_REVIEWED_WORD_STEMS = {
+    'anestez': ('anestez',),
+    'ĉar': ('ĉaro',),
+    'ĉaret': ('ĉareto',),
+    'observad': ('observad',),
+    'alventag': ('alven', 'tag'),
+    'programaranĝ': ('program', 'aranĝ'),
+    'otit': ('otit',),
+}
+_REVIEWED_WORD_FORMS = {
+    form: (stem, ending, case)
+    for stem in _REVIEWED_WORD_STEMS
+    for ending in (('', 'o', 'oj', 'on', 'ojn', 'a', 'aj', 'an', 'ajn',
+                    'e', 'en', 'i', 'as', 'is', 'os', 'us', 'u')
+                   if stem == 'anestez' else ('o', 'oj', 'on', 'ojn'))
+    for case, form in enumerate((stem + ending, (stem + ending).capitalize(),
+                                 (stem + ending).upper()))
+}
+_REVIEWED_NORMAL_FORMS = frozenset(
+    word for word, (stem, _, _) in _REVIEWED_WORD_FORMS.items()
+    if stem in {'observad', 'alventag', 'programaranĝ'}
+)
+_REVIEWED_NORMAL_PATTERN = re.compile(
+    r'(?<!\w)(' + '|'.join(sorted(map(re.escape, _REVIEWED_NORMAL_FORMS),
+                                   key=len, reverse=True)) + r')(?!\w)'
+)
+# A standalone plural adjective, while @pecaj@ and pecajo select the plant.
+# Exclude adjacency to a protected marker, a word or an elision apostrophe.
+_PEC_ADJECTIVES = {'pecaj': ('pec', 'aj', 0), 'Pecaj': ('pec', 'aj', 1),
+                   'PECAJ': ('pec', 'aj', 2)}
+_PEC_WORD = re.compile(r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])(pecaj|Pecaj|PECAJ)(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])")
+_NORMAL_WORD_FORMS = {**_REVIEWED_WORD_FORMS, **_PEC_ADJECTIVES}
+_REVIEWED_CART_GLOSS = '車'
+
+
+def _reviewed_word_renderings(payloads, global_rules, enabled=False, forms=_REVIEWED_WORD_FORMS):
+    wanted = set(payloads) & forms.keys() if enabled else set()
+    if not wanted:
+        return {}
+
+    # merge_overlay gives explicit corrections their own $9NNNNNN$ tokens.
+    # Preserve a user's exact-word decision before applying the bundled repair.
+    overrides = {}
+    for old, new, placeholder in global_rules:
+        key = old.strip(' ')
+        if key in wanted and re.fullmatch(r'\$9\d{6}\$', placeholder.strip(' ')):
+            overrides.setdefault(key, new.strip(' '))
+    wanted -= overrides.keys()
+    if not wanted:
+        return overrides
+
+    def case_root(root, case, first):
+        return root.upper() if case == 2 else root.capitalize() if case == 1 and first else root
+
+    needed = {case_root(root, case, index == 0)
+              for word in wanted
+              for stem, _, case in (forms[word],)
+              for index, root in enumerate(_REVIEWED_WORD_STEMS.get(stem, (stem,)))}
+    atoms = {}
+    # First matching rule is the same priority used by normal conversion.
+    for old, new, _ in global_rules:
+        key = old.strip(' ')
+        if key in needed and key not in atoms:
+            atoms[key] = new.strip(' ')
+    missing = needed - atoms.keys()
+    if missing:
+        raise ValueError('Missing reviewed word atoms: ' + repr(sorted(missing)))
+
+    results = dict(overrides)
+    for word in wanted:
+        stem, ending, case = forms[word]
+        pieces = []
+        for index, root in enumerate(_REVIEWED_WORD_STEMS.get(stem, (stem,))):
+            key = case_root(root, case, index == 0)
+            piece = atoms[key]
+            if root in {'ĉaro', 'ĉareto'}:
+                noun_ending = 'O' if case == 2 else 'o'
+                if not piece.endswith(noun_ending):
+                    raise ValueError('Reviewed cart noun lacks its literal ending: ' + key)
+                piece = piece[:-1]
+                # Annotation mode has the Esperanto root as the ruby base.
+                # Kanji ruby has the kanji base and is therefore left intact.
+                piece = re.sub(
+                    r'(<ruby\b[^>]*>\s*ĉar\s*<rt\b[^>]*>).*?(</rt\s*>)',
+                    lambda match: match[1] + _REVIEWED_CART_GLOSS + match[2],
+                    piece, flags=re.I | re.S,
+                )
+            pieces.append(piece)
+        results[word] = ''.join(pieces) + (ending.upper() if case == 2 else ending)
+    return results
+
+
+# Reviewed corpus payloads only: keep normal segmentation and every root/ID
+# table unchanged. Reuse selected-edition local atoms, never a new assignment.
+# The last item of each tuple is a literal grammatical ending, not a root.
+_REVIEWED_CORPUS_LOCAL_PARTS = {
+    'domon': ('dom', 'on'),
+    'belajn': ('bel', 'ajn'),
+    'homojn': ('hom', 'ojn'),
+    'diris': ('dir', 'is'),
+    'metroj': ('metr', 'oj'),
+    'metron': ('metr', 'on'),
+    'metrojn': ('metr', 'ojn'),
+    'teamanojn': ('team', 'an', 'ojn'),
+    'tradukteamanojn': ('traduk', 'team', 'an', 'ojn'),
+    'aperdato': ('aper', 'dat', 'o'),
+    'aristokratino': ('aristokrat', 'in', 'o'),
+    'koleginoj': ('koleg', 'in', 'oj'),
+    'konilon': ('kon', 'il', 'on'),
+    'vortuzon': ('vort', 'uz', 'on'),
+    'ekstermovadaj': ('ekster', 'mov', 'ad', 'aj'),
+    'Landaron': ('Land', 'ar', 'on'),
+    'landaron': ('land', 'ar', 'on'),
+    'dekstremuloj': ('dekstr', 'em', 'ul', 'oj'),
+    'regularojn': ('regul', 'ar', 'ojn'),
+    'skanaĵoj': ('skan', 'aĵ', 'oj'),
+    'malfidinda': ('mal', 'fid', 'ind', 'a'),
+    'Emociego': ('Emoci', 'eg', 'o'),
+    'antaŭeko': ('antaŭ', 'ek', 'o'),
+    'videbleco': ('vid', 'ebl', 'ec', 'o'),
+    'uzeblas': ('uz', 'ebl', 'as', ''),
+    'direktivoj': ('direkt', 'iv', 'oj'),
+    'sendependa': ('sen', 'de', 'pend', 'a'),
+    'romanigoj': ('roman', 'ig', 'oj'),
+    'filozofion': ('filozofi', 'on'),
+    'aŭskultoviziton': ('aŭskult', 'o', 'vizit', 'on'),
+    'civilizon': ('civiliz', 'on'),
+    'korelingvajn': ('kore', 'lingv', 'ajn'),
+    'kronologion': ('kronologi', 'on'),
+    'IJK-on': ('IJK', '-', 'on'),
+    'burokratio': ('burokrat', 'io'),
+    'programeroj': ('program', 'er', 'oj'),
+    'ambaŭkaze': ('ambaŭ', 'kaz', 'e'),
+    'radio-programeroj': ('radi', 'o-', 'program', 'er', 'oj'),
+}
+# Joining vowels and punctuation are literal here, as in the source word.
+_REVIEWED_CORPUS_LITERALS = frozenset({'o', '-', 'o-'})
+# These complete normal rules already preserve the established decomposition.
+# In particular, their repaired tense annotation must not be read as ace.
+_REVIEWED_CORPUS_GLOBAL_WORDS = frozenset({
+    'organiziĝi', 'akvumi', 'dankegas', 'enestas', 'ricevindas',
+    'sumiĝas', 'trametas', 'datumas', 'as-tempo',
+    'aso', 'asoj', 'ason', 'asojn',
+})
+_REVIEWED_CORPUS_FORMS = frozenset(_REVIEWED_CORPUS_LOCAL_PARTS) | _REVIEWED_CORPUS_GLOBAL_WORDS
+
+
+# This exact payload has two possible readings; this is a contextual gloss,
+# not a new dictionary meaning or a changed kanji assignment for roman.
+_REVIEWED_ROMAN_CONTEXT_RT = '<rt class="XS_S">ローマ字・小説</rt>'
+
+
+def _reviewed_corpus_renderings(payloads, local_rules, global_rules, enabled=False):
+    wanted = set(payloads) & _REVIEWED_CORPUS_FORMS if enabled else set()
+    if not wanted:
+        return {}
+    # User/session corrections have priority, including when no bundled atoms
+    # are present. Never rewrite a supplied custom JSON by default.
+    results = {}
+    for old, new, placeholder in global_rules:
+        key = old.strip(' ')
+        if key in wanted and re.fullmatch(r'\$9\d{6}\$', placeholder.strip(' ')):
+            # Automatic fallback variants must not undo these four reviewed endings.
+            # Explicit user corrections retain their existing priority.
+            if (key in {'domon', 'belajn', 'homojn', 'diris'}
+                    and re.fullmatch(r'\$911\d{4}\$', placeholder.strip(' '))):
+                continue
+            results.setdefault(key, new.strip(' '))
+    wanted -= results.keys()
+    normal = wanted & _REVIEWED_CORPUS_GLOBAL_WORDS
+    for old, new, _ in global_rules:
+        key = old.strip(' ')
+        if key in normal and key not in results:
+            results[key] = new.strip(' ')
+    # The ace noun has annotation-only whole-word entries and no kanji
+    # assignment. Its four reviewed noun forms therefore stay Latin there.
+    for word in (normal - results.keys()) & {'aso', 'asoj', 'ason', 'asojn'}:
+        results[word] = word
+    missing_normal = normal - results.keys()
+    if missing_normal:
+        raise ValueError('Missing reviewed corpus whole words: ' + repr(sorted(missing_normal)))
+    local = wanted - normal
+    needed = {piece for word in local for piece in _REVIEWED_CORPUS_LOCAL_PARTS[word][:-1]
+              if piece not in _REVIEWED_CORPUS_LITERALS}
+    atoms = {}
+    for old, new, _ in local_rules:
+        if old in needed:
+            if not isinstance(new, str) or not new or (old in atoms and atoms[old] != new):
+                raise ValueError('Conflicting or empty reviewed corpus atom: ' + old)
+            atoms[old] = new
+    # These reviewed pieces have annotation entries but no kanji allocation.
+    # Preserve their original letters when the selected kanji table lacks them.
+    for piece in needed & {'IJK', 'kore', 'as'}:
+        atoms.setdefault(piece, piece)
+    missing_atoms = needed - atoms.keys()
+    if missing_atoms:
+        raise ValueError('Missing reviewed corpus atoms: ' + repr(sorted(missing_atoms)))
+    for word in local:
+        parts = _REVIEWED_CORPUS_LOCAL_PARTS[word]
+        results[word] = ''.join(piece if piece in _REVIEWED_CORPUS_LITERALS else atoms[piece]
+                                for piece in parts[:-1]) + parts[-1]
+        if word == 'romanigoj':
+            results[word] = re.sub(
+                r'(<ruby\b[^>]*>\s*roman\s*)<rt\b[^>]*>.*?</rt>',
+                lambda match: match[1] + _REVIEWED_ROMAN_CONTEXT_RT,
+                results[word], count=1, flags=re.I | re.S,
+            )
+    return results
+
+
+def _render_localized_payload(payload, local_rules, finalized, reviewed, escape):
+    if payload in reviewed:
+        return reviewed[payload]
+    if payload in finalized:
+        return finalized[payload]
+    return safe_replace(escape(payload), local_rules)
+
+
+_MARKED_UTERITIS = re.compile(
+    r'(?<![\w@])@(uter@@it(?=@(?:oj?n?(?![\w@])|[^\w@]|$))|uterit(?:ojn|oj|on|o)?)@', re.I
+)
+
+
+def _medical_uterit_spans(text, matches, local_rules, global_rules):
+    """Reuse the clinical it in the ordinary uterit entry only at explicit noun boundaries."""
+    spans = {(m.start(), m.end()) for m in matches}
+    candidates = []
+    for m in _MARKED_UTERITIS.finditer(text):
+        start, end = m.span()
+        # Check the parser's spans so text inside a protected region or email cannot qualify.
+        parts = ((start, start + 6), (start + 6, end)) if '@@' in m[1] else ((start, end),)
+        if all(part in spans for part in parts):
+            candidates.append((m, parts))
+    if not candidates:
+        return matches, {}
+
+    words = {m[1].replace('@@', '') for m, _ in candidates}
+    ordinary = {}
+    for word, value, _ in global_rules:
+        if word in words:
+            ordinary.setdefault(word, value)
+    atom_keys = words | {word[:4] for word in words} | {word[:6] for word in words}
+    local = {word: value for word, value, _ in local_rules if word in atom_keys}
+    replacements = {}
+    removed = set()
+    combined = []
+    for m, parts in candidates:
+        word = m[1].replace('@@', '')
+        if word not in ordinary or (len(parts) == 1 and word[:6] in local):
+            continue  # Keep the independent local kanji entry when the user marks the whole root.
+        value = ordinary[word]
+        _, boundary, remainder = value.partition('</ruby>')
+        if boundary and remainder.startswith('<ruby>') and word[:4] in local:
+            value = local[word[:4]] + remainder
+        replacements[m.start()] = value
+        removed.update(parts)
+        combined.append(m)
+    return sorted([m for m in matches if m.span() not in removed] + combined,
+                  key=lambda m: m.start()), replacements
+
+
+def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
+                           global_rules, html_mode, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None):
+    source, used = text, set()
+    escape = _escape_input_symbols if html_mode else lambda value: value
+    if explicit_occurrences:
+        from esp_occurrence_senses import capture_explicit_occurrences
+        text, skipped = capture_explicit_occurrences(
+            text, explicit_occurrences, PERCENT_PATTERN,
+            _marker_tokens(skip_tokens, '%', source, used), escape,
+        )
+    else:
+        text, skipped = _capture_marker_spans(
+            text, list(PERCENT_PATTERN.finditer(text)),
+            _marker_tokens(skip_tokens, '%', source, used), escape,
+        )
+    matches = _at_enclosed_matches(text, [token for token, _ in skipped] if explicit_occurrences else ())
+    overrides = {}
+    if matches and reviewed_local_decompositions and assignment_edition == "current" and "uter" in text.lower():
+        matches, overrides = _medical_uterit_spans(text, matches, local_rules, global_rules)
+    payloads = [text[m.start(1):m.end(1)] for m in matches]
+    if reviewed_local_decompositions and assignment_edition == 'current':
+        exact_forms = _LOCALIZED_GLOBAL_EXACT_REVIEWED | _CURRENT_PECAJ_INFLECTIONS
+    else:
+        exact_forms = _LOCALIZED_GLOBAL_EXACT_REVIEWED
+    finalized = _finalized_global_renderings_for_exact_matches(payloads, global_rules, exact_forms)
+
+    reviewed = _reviewed_local_renderings(payloads, local_rules, reviewed_local_decompositions)
+    reviewed.update(_reviewed_exact_ego_renderings(payloads, local_rules, global_rules, reviewed_local_decompositions))
+    reviewed.update(_reviewed_word_renderings(payloads, global_rules, reviewed_local_decompositions))
+    reviewed.update(_reviewed_corpus_renderings(payloads, local_rules, global_rules, reviewed_local_decompositions))
+
+    def render_local(payload):
+        return _render_localized_payload(payload, local_rules, finalized, reviewed, escape)
+
+    text, localized = _capture_marker_spans(
+        text, matches, _marker_tokens(local_tokens, '@', source, used), render_local, overrides,
+    )
+    normal_matches = list(_REVIEWED_NORMAL_PATTERN.finditer(text)) if reviewed_local_decompositions else []
+    if reviewed_local_decompositions and assignment_edition == 'current' and 'pecaj' in text.lower():
+        normal_matches.extend(_PEC_WORD.finditer(text))
+        normal_matches.sort(key=lambda match: match.start())
+    # Do not pre-empt a longer explicit correction (including a legacy phrase
+    # entry) by capturing a reviewed word inside its input span.
+    if normal_matches:
+        for old, _, placeholder in global_rules:
+            if old.strip(' ') and re.fullmatch(r'\$9\d{6}\$', placeholder.strip(' ')):
+                for manual in re.finditer(re.escape(old.strip(' ')), text):
+                    normal_matches = [match for match in normal_matches
+                                      if match.end() <= manual.start() or match.start() >= manual.end()]
+            if not normal_matches:
+                break
+    normal_renderings = _reviewed_word_renderings(
+        [match.group(1) for match in normal_matches], global_rules, reviewed_local_decompositions,
+        forms=_NORMAL_WORD_FORMS,
+    )
+    text, corrected = _capture_marker_spans(
+        text, normal_matches, _marker_tokens([], '@', source, used), normal_renderings.__getitem__,
+    )
+    return escape(text), localized + corrected, skipped
 
 # @...@ intentionally has its own, often broader, gloss semantics (for
 # example @kaj@ means "と;そして" while the global word means "と").  Exact
@@ -132,23 +602,22 @@ _LOCALIZED_GLOBAL_EXACT_REVIEWED = frozenset(
 )
 
 def find_at_enclosed_strings_for_localized_replacement(text: str) -> List[str]:
-    """'@foo@' の形を全て抽出。18文字以内。"""
-    matches = []
-    used_indices = set()
+    """Return nonempty single-line @ payloads, including word-internal spans."""
+    return [text[m.start(1):m.end(1)] for m in _at_enclosed_matches(text)]
 
-    # 正規表現のマッチを見つける
-    for match in AT_PATTERN.finditer(text):
-        start, end = match.span()
-        # 重複する@を避けるためにインデックスをチェック
-        if start not in used_indices and end-2 not in used_indices:  # end-2 because of double @
-            matches.append(match.group(1))
-            # インデックスを使用済みセットに追加
-            used_indices.update(range(start, end))
-    return matches
+
+# The explicit bare root @pecaj@ keeps its botanical sense. A fully
+# inflected word can reuse the correct ordinary entry, including its ending.
+_CURRENT_PECAJ_INFLECTIONS = frozenset(
+    form for suffix in ('o', 'on', 'oj', 'ojn', 'n')
+    for word in ('pecaj' + suffix,)
+    for form in (word, word.capitalize(), word.upper())
+)
 
 def _finalized_global_renderings_for_exact_matches(
     matches: List[str],
     replacements_final_list: List[Tuple[str, str, str]],
+    exact_forms=_LOCALIZED_GLOBAL_EXACT_REVIEWED,
 ) -> Dict[str, str]:
     """Return each matched word's already-finalized global rendering.
 
@@ -159,7 +628,7 @@ def _finalized_global_renderings_for_exact_matches(
     from the final ruby text; the local atom list remains a compatibility
     fallback when no exact global rule exists.
     """
-    wanted = set(matches) & _LOCALIZED_GLOBAL_EXACT_REVIEWED
+    wanted = set(matches) & exact_forms
     finalized = {}
     if not wanted or not replacements_final_list:
         return finalized
@@ -192,21 +661,34 @@ def _finalized_global_renderings_for_exact_matches(
         )
     return finalized
 
-def create_replacements_list_for_localized_replacement(text, placeholders: List[str],
+def create_replacements_list_for_localized_replacement(text, placeholders: List[str], 
                                                        replacements_list_for_localized_string: List[Tuple[str, str, str]],
-                                                       replacements_final_list: List[Tuple[str, str, str]] = None)-> List[List[str]]:
+                                                       replacements_final_list: List[Tuple[str, str, str]] = None, reviewed_local_decompositions: bool = False)-> List[List[str]]:
     # テキストから@で囲まれた部分を抽出
     matches = find_at_enclosed_strings_for_localized_replacement(text)
     finalized_global = _finalized_global_renderings_for_exact_matches(
         matches, replacements_final_list or []
     )
+    reviewed = _reviewed_local_renderings(
+        matches, replacements_list_for_localized_string, reviewed_local_decompositions
+    )
+    reviewed.update(_reviewed_word_renderings(
+        matches, replacements_final_list or [], reviewed_local_decompositions
+    ))
+    reviewed.update(_reviewed_exact_ego_renderings(
+        matches, replacements_list_for_localized_string, replacements_final_list or [], reviewed_local_decompositions
+    ))
+    reviewed.update(_reviewed_corpus_renderings(
+        matches, replacements_list_for_localized_string, replacements_final_list or [],
+        reviewed_local_decompositions
+    ))
     tmp_replacements_list_for_localized_string = []
     # プレースホルダーとマッチを対応させる
     for i, match in enumerate(matches):
         if i < len(placeholders):
-            replaced_match = finalized_global.get(match)
-            if replaced_match is None:
-                replaced_match=safe_replace(match, replacements_list_for_localized_string)# ここで、まず１つplaceholdersが要る。
+            replaced_match = _render_localized_payload(
+                match, replacements_list_for_localized_string, finalized_global, reviewed, lambda value: value
+            )
             # print(match,replaced_match)
             tmp_replacements_list_for_localized_string.append([f"@{match}@", placeholders[i],replaced_match])# ここに、置換後の
         else:
@@ -219,13 +701,13 @@ def create_replacements_list_for_localized_replacement(text, placeholders: List[
 # ================================
 
 def orchestrate_comprehensive_esperanto_text_replacement(
-    text,
-    placeholders_for_skipping_replacements: List[str],
-    replacements_list_for_localized_string: List[Tuple[str, str, str]] ,
-    placeholders_for_localized_replacement: List[str] ,
-    replacements_final_list: List[Tuple[str, str, str]] ,
-    replacements_list_for_2char: List[Tuple[str, str, str]] ,
-    format_type: str
+    text, 
+    placeholders_for_skipping_replacements: List[str], 
+    replacements_list_for_localized_string: List[Tuple[str, str, str]] , 
+    placeholders_for_localized_replacement: List[str] , 
+    replacements_final_list: List[Tuple[str, str, str]] , 
+    replacements_list_for_2char: List[Tuple[str, str, str]] , 
+    format_type: str, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None
     )-> str:
     """
     複数の変換ルールに従ってエスペラント文を文字列(漢字)置換するメイン関数。
@@ -236,7 +718,7 @@ def orchestrate_comprehensive_esperanto_text_replacement(
       3) %...% で囲まれた部分を置換スキップ (placeholders_for_skipping_replacements で保護)
       4) @...@ で囲まれた部分を局所置換 (replacements_list_for_localized_string)
       5) 大域置換 (replacements_final_list)
-      6) 二文字語根の置換を2回実施 (replacements_list_for_2char)
+      6) 二文字語根の置換を最大12回実施 (replacements_list_for_2char)
       7) プレースホルダーの復元
       8) もし format_type に "HTML" が含まれるなら、空白' 'や改行'\n'について、HTML形式用に変換
 
@@ -260,28 +742,18 @@ def orchestrate_comprehensive_esperanto_text_replacement(
     text = text.replace(chr(1), '')
     # 2.45) 改行正規化: CRLF/CR を LF へ(CR は _KEEP に含まれず、行末2字語根の発火を阻害するため)
     text = text.replace(chr(13) + chr(10), chr(10)).replace(chr(13), chr(10))
-    # 2.46) HTML出力時は入力由来の < > & をエスケープ(入力中の <b 等が実タグ化しプレビュー崩壊を防ぐ。
-    #       置換で挿入する <ruby> 等はこの後段で入るため無傷。純粋置換(format_typeにHTML非含)は素通し)
-    if "HTML" in format_type:
-        text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
-    # 3) '%'で囲まれた置換禁止部分を保護(placeholderに置換)。※パディング前(保護窓50字の仕様維持)
-    replacements_list_for_intact_parts = create_replacements_list_for_intact_parts(text, placeholders_for_skipping_replacements)
-    sorted_replacements_list_for_intact_parts = sorted(replacements_list_for_intact_parts, key=lambda x: len(x[0]), reverse=True)
-    for original, place_holder_ in sorted_replacements_list_for_intact_parts:
-        text = text.replace(original, place_holder_)# いいのか→多分大丈夫。
-    # 4) '@'で囲まれた箇所を局所的に置換・保存(placeholderに置換)。※パディング前(窓18字+raw照合)
-    tmp_replacements_list_for_localized_string_2 = create_replacements_list_for_localized_replacement(
-        text,
+    # Recognize original input spans before HTML escaping or replacement.
+    # Percent protection takes priority; repeated text elsewhere is not a match.
+    text, localized_parts, intact_parts = _protect_input_regions(
+        text, placeholders_for_skipping_replacements,
         placeholders_for_localized_replacement,
-        replacements_list_for_localized_string,
-        replacements_final_list,
+        replacements_list_for_localized_string, replacements_final_list,
+        "HTML" in format_type, reviewed_local_decompositions=reviewed_local_decompositions,
+        explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition,
     )
-    sorted_replacements_list_for_localized_string = sorted(tmp_replacements_list_for_localized_string_2, key=lambda x: len(x[0]), reverse=True)
-    for original, place_holder_, replaced_original in sorted_replacements_list_for_localized_string:
-        text = text.replace(original, place_holder_)
     # 4.5) 約物パディング(v2): 約物の両側に番兵付き仮想スペースを挿入し、2字語根standalone
     # (' x 'パターン)が「両隣が非文字」の境界でも発火するようにする(出力前に除去・表示不変)。
-    # ※%...%保護と@...@局所置換より後に実行する(保護窓50/18字の仕様維持と、約物入り
+    # ※%...%保護と@...@局所置換より後に実行する(保護窓50字と@の入力位置を維持と、約物入り
     #   局所規則をrawテキストで照合するため。プレースホルダ %1854%/@5134@ は % @ 数字が
     #   下記_KEEPに含まれるためパディングで壊れない)。
     # _KEEP(パディング除外)の設計根拠:
@@ -353,25 +825,33 @@ def orchestrate_comprehensive_esperanto_text_replacement(
     for old, new, placeholder in replacements_final_list:
         if old in text:
             text = text.replace(old, placeholder)
+            # Structural edge spaces are word boundaries, not consumed text.
+            # A second pass covers neighboring equal words sharing one space.
+            if old.startswith(' ') and old.endswith(' ') and old not in placeholder:
+                text = text.replace(old, placeholder)
             _remember_global_replacement(placeholder, new)
         else:
             _p_old = _pmap.get(old)
             if _p_old is not None and _p_old in text:
                 text = text.replace(_p_old, placeholder)
+                if old.startswith(' ') and old.endswith(' ') and _p_old not in placeholder:
+                    text = text.replace(_p_old, placeholder)
                 _remember_global_replacement(placeholder, new)
     # 6) 2文字語根の置換。Placeholderに隣接した2文字語根のみ置換する設計(202412)。
-    #    旧実装は固定2周(2回)だったが、3つ以上連続する2文字接辞(例: san/ig/ej/et, lern/ej/et/ar)を
-    #    取りこぼし、偽語根(jet=ジェット機, tar=風袋, jar=年 等)を生んでいた。
-    #    → 「マッチしなくなるまで反復(fixpoint)」へ一般化。各ラウンドは "!" の数で一意化し、
-    #      round0 は旧pass1・round1 は旧pass2 と完全に後方互換(2周以内の挙動は不変)。
+    #    通常置換のプレースホルダーを境界として、未処理の短語根を順に拾う。
+    #    通常置換で既に確定した分解はここでは変更しない。
+    #    同梱データでは周回識別子を $ の内側へ置き、次の隣接語根の境界を保つ。
+    #    自作JSONは従来の配置を維持する。反復上限は12周のまま。
     two_char_rounds = []
     _round = 0
     while _round < 12:  # 安全上限(通常2〜3ラウンドで収束)
         _d = {}
-        _mk = "!" * _round  # round0="" (旧pass1と同一), round1="!" (旧pass2と同一), ...
+        _mk = "!" * _round  # 周回ごとの一意化。配置は同梱/自作JSONで下記のとおり区別。
         for old, new, placeholder in replacements_list_for_2char:
             if old in text:
-                ph = _mk + placeholder + _mk
+                ph = (re.sub(r"(\$+)(?=\d)", lambda match: match[1] + _mk,
+                             placeholder, count=1) if reviewed_local_decompositions
+                      else _mk + placeholder + _mk)
                 text = text.replace(old, ph)
                 _d[ph] = new
         if not _d:
@@ -387,48 +867,61 @@ def orchestrate_comprehensive_esperanto_text_replacement(
             text = text.replace(placeholder, new)
     for placeholder, new in valid_replacements.items():
         text = text.replace(placeholder, new)
-    # 7) 局所置換箇所(@...@)・置換禁止箇所(%...%)も復元
-    for original, place_holder_, replaced_original in sorted_replacements_list_for_localized_string:
-        text = text.replace(place_holder_, replaced_original.replace("@",""))
-    for original, place_holder_ in sorted_replacements_list_for_intact_parts:
-        text = text.replace(place_holder_, original.replace("%",""))
+    # Remove only the actual delimiters captured above, never literal markers
+    # inside protected text or unrelated occurrences of the same payload.
+    for token, rendered in localized_parts:
+        text = text.replace(token, rendered)
+    for token, original in intact_parts:
+        text = text.replace(token, original)
     # 行頭番兵の除去(仮想スペースごと)
     text = text.replace(' ' + _BOL, '').replace(_BOL + ' ', '').replace(_BOL, '')
     # 8) 必要に応じてHTML用の整形を実施
     if "HTML" in format_type:
+        text = text.replace('&#38;', '&amp;').replace('&#60;', '&lt;').replace('&#62;', '&gt;')
         text = text.replace("\n", "<br>\n")
         # text = wrap_text_with_ruby(text, chunk_size=10)
         text = re.sub(r"   ", "&nbsp;&nbsp;&nbsp;", text)  # 3つ以上の空白を変換
         text = re.sub(r"  ", "&nbsp;&nbsp;", text)  # 2つ以上の空白を変換
-
+    
     return text
 
 # ================================
 # 6) multiprocessing 関連
 # ================================
 def process_segment(lines: List[str],
-
-    placeholders_for_skipping_replacements: List[str] , replacements_list_for_localized_string: List[Tuple[str, str, str]] ,
-    placeholders_for_localized_replacement: List[str] , replacements_final_list: List[Tuple[str, str, str]] ,
-    replacements_list_for_2char: List[Tuple[str, str, str]] , format_type: str ) -> str:# orchestrate_comprehensive_esperanto_text_replacementの引数をそのまま持って来た。
+                    
+    placeholders_for_skipping_replacements: List[str] , replacements_list_for_localized_string: List[Tuple[str, str, str]] , 
+    placeholders_for_localized_replacement: List[str] , replacements_final_list: List[Tuple[str, str, str]] , 
+    replacements_list_for_2char: List[Tuple[str, str, str]] , format_type: str, reviewed_local_decompositions: bool = False, assignment_edition=None ) -> str:# orchestrate_comprehensive_esperanto_text_replacementの引数をそのまま持って来た。
 
     # 文字列のリストを結合してから置換処理を実行 linesには\nが含まれていない状態の文字列群が格納されている。
     segment = ''.join(lines)# 202502変更
     result = orchestrate_comprehensive_esperanto_text_replacement(
-    segment, placeholders_for_skipping_replacements, replacements_list_for_localized_string,
-    placeholders_for_localized_replacement, replacements_final_list, replacements_list_for_2char, format_type)# ここでメインの文字列(漢字)置換関数'orchestrate_comprehensive_esperanto_text_replacement'の実行!
+    segment, placeholders_for_skipping_replacements, replacements_list_for_localized_string, 
+    placeholders_for_localized_replacement, replacements_final_list, replacements_list_for_2char, format_type, reviewed_local_decompositions=reviewed_local_decompositions, assignment_edition=assignment_edition)# ここでメインの文字列(漢字)置換関数'orchestrate_comprehensive_esperanto_text_replacement'の実行!
 
     return result
 
 
-def parallel_process(text: str, num_processes: int ,
+def parallel_process(text: str, num_processes: int , 
 
-    placeholders_for_skipping_replacements: List[str] , replacements_list_for_localized_string: List[Tuple[str, str, str]] ,
-    placeholders_for_localized_replacement: List[str] , replacements_final_list: List[Tuple[str, str, str]] ,
-    replacements_list_for_2char: List[Tuple[str, str, str]] , format_type: str ) -> str:# orchestrate_comprehensive_esperanto_text_replacementの引数をそのまま持って来た。
+    placeholders_for_skipping_replacements: List[str] , replacements_list_for_localized_string: List[Tuple[str, str, str]] , 
+    placeholders_for_localized_replacement: List[str] , replacements_final_list: List[Tuple[str, str, str]] , 
+    replacements_list_for_2char: List[Tuple[str, str, str]] , format_type: str, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None ) -> str:# orchestrate_comprehensive_esperanto_text_replacementの引数をそのまま持って来た。
     """
     与えられた text を行単位で分割し、'process_segment' をマルチプロセスで並列実行した結果を結合。
     """
+    # Selected source offsets refer to the whole normalized document. Keep
+    # that document intact instead of rebasing spans across worker segments.
+    if explicit_occurrences:
+        return orchestrate_comprehensive_esperanto_text_replacement(
+            text, placeholders_for_skipping_replacements,
+            replacements_list_for_localized_string,
+            placeholders_for_localized_replacement, replacements_final_list,
+            replacements_list_for_2char, format_type,
+            reviewed_local_decompositions=reviewed_local_decompositions,
+            explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition,
+        )
     if num_processes <= 1:
         # ここで「シングルコアで orche～ を直呼び」する
         return orchestrate_comprehensive_esperanto_text_replacement(
@@ -438,9 +931,9 @@ def parallel_process(text: str, num_processes: int ,
             placeholders_for_localized_replacement,
             replacements_final_list,
             replacements_list_for_2char,
-            format_type
+            format_type, reviewed_local_decompositions=reviewed_local_decompositions, assignment_edition=assignment_edition
         )
-
+    
     lines = re.findall(r'.*?\n|.+$', text)# 202502変更 '\n'を末尾に残したまま分割。(split('\n')は、'\n'を消してしまう。)
     num_lines = len(lines)
 
@@ -455,7 +948,7 @@ def parallel_process(text: str, num_processes: int ,
             placeholders_for_localized_replacement,
             replacements_final_list,
             replacements_list_for_2char,
-            format_type
+            format_type, reviewed_local_decompositions=reviewed_local_decompositions, assignment_edition=assignment_edition
         )
 
     # 通常ケース: 行数が2以上
@@ -470,7 +963,7 @@ def parallel_process(text: str, num_processes: int ,
         results = pool.starmap(process_segment,
             [(lines[start:end],
                 placeholders_for_skipping_replacements,replacements_list_for_localized_string,placeholders_for_localized_replacement,
-                replacements_final_list,replacements_list_for_2char,format_type)
+                replacements_final_list,replacements_list_for_2char,format_type, reviewed_local_decompositions, assignment_edition)
                 for (start, end) in ranges])
     # 結果を結合
     return ''.join(results)# 202502変更
@@ -481,11 +974,11 @@ def parallel_process(text: str, num_processes: int ,
 def apply_ruby_html_header_and_footer(processed_text: str, format_type: str) -> str:
     """
     指定された出力形式に応じて、processed_text に対するHTMLヘッダーとフッターを適用する。
-
+    
     Args:
         processed_text (str): 既に生成された置換後のテキスト（HTMLの一部）。
         format_type (str): 出力形式。例えば、'HTML格式_Ruby文字_大小调整' など。
-
+        
     Returns:
         str: ヘッダーとフッターが付加された最終的なHTMLテキスト。
     """
@@ -506,7 +999,7 @@ def apply_ruby_html_header_and_footer(processed_text: str, format_type: str) -> 
       text-size-adjust: 100%;
     }
 
-
+  
       :root {
         --ruby-color: blue;
         --ruby-font-size: 0.5em;
@@ -516,13 +1009,13 @@ def apply_ruby_html_header_and_footer(processed_text: str, format_type: str) -> 
       }
 
       .text-M_M {
-        font-size: 1rem!important;
+        font-size: 1rem!important; 
         font-family: Arial, sans-serif;
         line-height: 2.0 !important;  /* text-M_Mのline-heightとrubyのline-heightは一致させる必要がある。 */
         display: block; /* ブロック要素として扱う */
         position: relative;
       }
-
+  
       /* ▼ ルビ（フレックスでルビを上に表示） */
       ruby {
         display: inline-flex;
@@ -534,7 +1027,7 @@ def apply_ruby_html_header_and_footer(processed_text: str, format_type: str) -> 
         padding: 0 !important;
         font-size: 1rem !important;
       }
-
+  
       /* ▼ 追加マイナス余白（ルビサイズ別に上書き） */
       rt {
         display: block !important;
@@ -542,14 +1035,14 @@ def apply_ruby_html_header_and_footer(processed_text: str, format_type: str) -> 
         color: var(--ruby-color);
         line-height: 1.05;/*ルビを改行するケースにおけるルビの行間*/
         text-align: center;
-        /* margin-top: 0.2em !important;
+        /* margin-top: 0.2em !important;   
         transform: translateY(0.4em) !important; */
       }
       rt.XXXS_S {
         --ruby-font-size: 0.3em;
         margin-top: -8.3em !important;/* ルビの高さ位置はここで調節する。 */
         transform: translateY(-0em) !important;
-      }
+      }    
       rt.XXS_S {
         --ruby-font-size: 0.3em;
         margin-top: -7.2em !important;/* ルビの高さ位置はここで調節する。 */
@@ -571,7 +1064,7 @@ def apply_ruby_html_header_and_footer(processed_text: str, format_type: str) -> 
         transform: translateY(-0.0em) !important;
       }
       rt.L_L {
-        --ruby-font-size: 0.6em;
+        --ruby-font-size: 0.6em; 
         margin-top: -3.55em !important;
         transform: translateY(-0.0em) !important;
       }
@@ -585,7 +1078,7 @@ def apply_ruby_html_header_and_footer(processed_text: str, format_type: str) -> 
         margin-top: -2.80em !important;
         transform: translateY(-0.0em) !important;
       }
-
+  
     </style>
   </head>
   <body>
@@ -603,7 +1096,7 @@ ruby rt {
     else:
         ruby_style_head = ""
         ruby_style_tail = ""
-
+    
     return ruby_style_head + processed_text + ruby_style_tail
 
 
