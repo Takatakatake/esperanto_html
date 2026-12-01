@@ -17,10 +17,12 @@ python -m streamlit run Esperanto-Kanji-Ruby-JA/main.py
 
 ## 読本制作時の変換を再現する
 
-2026年7月26日の日本語注釈・分解設定・手動補正・漢字辞書・プログラムは `book_tools/Esperanto-Kanji-Ruby-JA/` に収録しています。当時の構成で変換したい場合は、次のコマンドでその版を起動してください。
+2026年7月26日の日本語注釈・分解設定・手動補正・漢字辞書・プログラムは `book_tools/Esperanto-Kanji-Ruby-JA/` に収録しています。当時のリポジトリ直下から起動した場合と同じ設定で使うには、現在のリポジトリ直下から次を実行してください。
 
 ```sh
-python -m streamlit run book_tools/Esperanto-Kanji-Ruby-JA/main.py
+cd book_tools
+python -m pip install -r Esperanto-Kanji-Ruby-JA/requirements.txt
+python -m streamlit run Esperanto-Kanji-Ruby-JA/main.py
 ```
 
 制作時のアプリのダウンロード画面には、一般用最新版へのリンクが含まれます。制作時のデータそのものは[保存した7月26日のファイル一式](https://github.com/Takatakatake/esperanto_html/tree/e6317f284b9b464c3b82762fc3b2d79e5fc0863f/Esperanto-Kanji-Ruby-JA)からも取得できます。
