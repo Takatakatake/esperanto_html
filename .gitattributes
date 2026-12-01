@@ -2,3 +2,7 @@
 /Esperanto-Kanji-Ruby-JA/app_data/** -text
 /assignment_editions/legacy/** -text
 /references/** -text
+/Esperanto-Kanji-Ruby-JA/*.py text eol=lf
+/Esperanto-Kanji-Ruby-JA/pages/*.py text eol=lf
+/Esperanto-Kanji-Ruby-JA/requirements.txt text eol=lf
+/requirements.txt text eol=lf
