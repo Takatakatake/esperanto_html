@@ -42,16 +42,22 @@ const tb=document.getElementById('tb'),info=document.getElementById('info');
 const cnt={};D.forEach(d=>cnt[d.b]=(cnt[d.b]||0)+1);
 const nId=D.filter(d=>d.i).length;
 document.getElementById('hstats').innerHTML='総割当 <b>'+D.length+'</b> / 識別子付き <b>'+nId+'</b> / basic <b>'+(cnt.basic||0)+'</b> · pejvo <b>'+(cnt.pejvo||0)+'</b> · piv <b>'+(cnt.piv||0)+'</b> · 機能語接辞他 <b>'+(D.length-(cnt.basic||0)-(cnt.pejvo||0)-(cnt.piv||0))+'</b>';
+const caretLetters = {c:'ĉ', g:'ĝ', h:'ĥ', j:'ĵ', s:'ŝ', u:'ŭ'};
+function headSearchKey(text) {
+  return text.normalize('NFC').toLowerCase().replace(/([cghjsu])\^/g, (_, base) => caretLetters[base]);
+}
+const headSearchKeys = D.map(row => headSearchKey(row.r));
+let headQuery = '';
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function kdisp(d){return esc(d.k)+(d.i?'<span class=ids>'+d.i+'</span>':'')}
 function render(){
- let r=D.filter(d=>(!q||d.r.toLowerCase().includes(q)||d.k.includes(q)||(d.ip&&d.ip.toLowerCase().includes(q))||(d.g&&d.g.includes(q)))&&(!bf||d.b===bf)&&(!onlyid||d.i));
+ let r=D.filter((d,index)=>(!q||headSearchKeys[index].includes(headQuery)||d.k.includes(q)||(d.ip&&d.ip.toLowerCase().includes(q))||(d.g&&d.g.includes(q)))&&(!bf||d.b===bf)&&(!onlyid||d.i));
  r.sort((a,b)=>{let x=a[sk],y=b[sk];if(typeof x==='string')return sd*String(x).localeCompare(String(y));return sd*((x||0)-(y||0));});
  info.textContent=r.length+' 件';
  tb.innerHTML=r.slice(0,4000).map(d=>'<tr><td class=r>'+d.r+'</td><td class=k>'+kdisp(d)+'</td><td><span class=badge style="background:'+(C[d.b]||'#888')+'">'+d.b+'</span></td><td class=n>'+d.f+'</td><td class=n>'+(d.s||'')+'</td><td class=g>'+esc(d.g)+'</td></tr>').join('');
  if(r.length>4000)info.textContent+=' (上位4000表示)';
 }
-document.getElementById('q').oninput=e=>{q=e.target.value.toLowerCase().trim();render()};
+document.getElementById('q').oninput=e=>{q=e.target.value.toLowerCase().trim();headQuery=headSearchKey(q);render()};
 document.getElementById('bf').onchange=e=>{bf=e.target.value;render()};
 document.getElementById('onlyid').onchange=e=>{onlyid=e.target.checked;render()};
 document.querySelectorAll('th').forEach(th=>th.onclick=()=>{let k=th.dataset.k;if(sk===k)sd=-sd;else{sk=k;sd=(k==='f'||k==='s')?-1:1}render()});
