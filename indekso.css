@@ -1,0 +1,233 @@
+:root {
+  --bg: #f5f1e8;
+  --paper: #fffdf9;
+  --line: #d7cfbf;
+  --ink: #2f2b26;
+  --muted: #6c665d;
+  --accent: #0f766e;
+  --accent-soft: #d9efe9;
+  --shadow: 0 18px 45px rgba(47, 43, 38, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at top left, #fff8e8 0, transparent 38%),
+    linear-gradient(180deg, #f2ede2 0%, #f8f4ec 52%, #f3eee5 100%);
+  font-family:
+    "Hiragino Sans",
+    "Yu Gothic",
+    "Noto Sans JP",
+    sans-serif;
+  line-height: 1.7;
+}
+
+a {
+  color: #0b5f90;
+}
+
+a:hover {
+  color: #08486d;
+}
+
+main.page {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 28px 18px 64px;
+}
+
+.breadcrumbs {
+  margin-bottom: 18px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.breadcrumbs a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.breadcrumbs a:hover {
+  text-decoration: underline;
+}
+
+.hero {
+  margin-bottom: 22px;
+  padding: 22px 24px;
+  border: 1px solid rgba(215, 207, 191, 0.9);
+  border-radius: 20px;
+  background: rgba(255, 253, 249, 0.92);
+  box-shadow: var(--shadow);
+}
+
+.eyebrow {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1,
+h2 {
+  margin: 0 0 10px;
+  line-height: 1.3;
+}
+
+h1 {
+  font-size: clamp(1.7rem, 4vw, 2.4rem);
+}
+
+h2 {
+  font-size: 1.15rem;
+}
+
+.lead,
+.small-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+.panel {
+  margin-top: 18px;
+  padding: 20px 22px;
+  border: 1px solid rgba(215, 207, 191, 0.9);
+  border-radius: 18px;
+  background: rgba(255, 253, 249, 0.94);
+  box-shadow: var(--shadow);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.card {
+  display: block;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #fffefa 0%, #f8f3e8 100%);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.card:hover {
+  border-color: #bcb29e;
+  background: linear-gradient(180deg, #fffefa 0%, #f4ecdc 100%);
+}
+
+.card strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 1.04rem;
+}
+
+.card span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.link-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link-list li + li {
+  border-top: 1px solid rgba(215, 207, 191, 0.75);
+}
+
+.link-list a {
+  display: block;
+  padding: 12px 0;
+  text-decoration: none;
+}
+
+.link-list a:hover .item-title {
+  text-decoration: underline;
+}
+
+.item-title {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.item-meta {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: #0d5b54;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* ▼ 日本語訳の有無を示すバッジ（一覧ページの各項目に付く）
+   .tr-yes   ルビ注釈＋和訳
+   .tr-no    ルビ注釈のみ（和訳なし）
+   .tr-ko    韓国語訳版
+   .tr-plain ルビ注釈は無いが和訳はある原文版 */
+.tr-tag {
+  display: inline-block;
+  margin-top: 4px;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.tr-yes   { background: var(--accent-soft); color: #0d5b54; }
+.tr-no    { background: #f0e6d2; color: #7a5c1e; }
+.tr-ko    { background: #e6e3f2; color: #443c74; }
+.tr-plain { background: #e7eef7; color: #24507e; }
+
+.footer-nav {
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.footer-nav a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.footer-nav a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  main.page {
+    padding: 20px 14px 40px;
+  }
+
+  .hero,
+  .panel {
+    padding: 18px 16px;
+    border-radius: 16px;
+  }
+}
