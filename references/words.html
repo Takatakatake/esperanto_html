@@ -38,15 +38,21 @@ const lvs={};D.forEach(d=>{if(d.lv)lvs[d.lv]=(lvs[d.lv]||0)+1});
 const lfsel=document.getElementById('lf');
 Object.keys(lvs).sort().forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent='{'+k+'} ('+lvs[k]+')';lfsel.appendChild(o)});
 document.getElementById('hstats').innerHTML='総複合語 <b>'+D.length.toLocaleString()+'</b> 件(⟦⟧付き=漢字割当あり・学習者版注入辞書より)';
+const caretLetters = {c:'ĉ', g:'ĝ', h:'ĥ', j:'ĵ', s:'ŝ', u:'ŭ'};
+function headSearchKey(text) {
+  return text.normalize('NFC').toLowerCase().replace(/([cghjsu])\^/g, (_, base) => caretLetters[base]);
+}
+const headSearchKeys = D.map(row => headSearchKey(row.h));
+let headQuery = '';
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function render(){
- let r=D.filter(d=>(!q||d.h.toLowerCase().includes(q)||d.k.includes(q)||(d.g&&d.g.includes(q)))&&(!lf||d.lv===lf));
+ let r=D.filter((d,index)=>(!q||headSearchKeys[index].includes(headQuery)||d.k.includes(q)||(d.g&&d.g.includes(q)))&&(!lf||d.lv===lf));
  r.sort((a,b)=>{let x=a[sk]||'',y=b[sk]||'';return sd*String(x).localeCompare(String(y),'ja')});
  info.textContent=r.length.toLocaleString()+' 件';
  tb.innerHTML=r.slice(0,3000).map(d=>'<tr><td class=h>'+esc(d.h)+'</td><td class=k>'+esc(d.k)+'</td><td class=lv>'+(d.lv?'<span class=lvb>'+esc(d.lv)+'</span>':'')+'</td><td class=g>'+esc(d.g)+'</td></tr>').join('');
  if(r.length>3000)info.textContent+=' (上位3000表示・検索で絞り込み)';
 }
-document.getElementById('q').oninput=e=>{q=e.target.value.toLowerCase().trim();render()};
+document.getElementById('q').oninput=e=>{q=e.target.value.toLowerCase().trim();headQuery=headSearchKey(q);render()};
 lfsel.onchange=e=>{lf=e.target.value;render()};
 document.querySelectorAll('th').forEach(th=>th.onclick=()=>{let k=th.dataset.k;if(sk===k)sd=-sd;else{sk=k;sd=1}render()});
 render();
