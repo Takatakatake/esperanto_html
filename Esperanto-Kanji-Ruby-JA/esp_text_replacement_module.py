@@ -15,6 +15,8 @@ esp_text_replacement_module.py
 
 import re
 import json
+import csv
+from pathlib import Path
 from typing import List, Tuple, Dict
 import multiprocessing
 
@@ -475,6 +477,39 @@ def _reviewed_corpus_renderings(payloads, local_rules, global_rules, enabled=Fal
     return results
 
 
+# These independent assignments share their spellings with other analyses in
+# ordinary text. Only a complete @root@ in the bundled current kanji modes
+# requests the independent root from the manual assignment table.
+_EXPLICIT_CANONICAL_ROOTS = frozenset({
+    'aerosol', 'centiar', 'glosofaring', 'imperialism', 'imperialist',
+    'litograf', 'piroz', 'riboz',
+})
+
+
+def _explicit_canonical_assignment_data():
+    data = Path(__file__).resolve().parent / 'app_data'
+    with (data / '世界语词根-汉字对应列表_参照2新割当_7791.csv').open(encoding='utf-8-sig', newline='') as source:
+        labels = {root: label for root, label in csv.reader(source) if root in _EXPLICIT_CANONICAL_ROOTS}
+    if labels.keys() != _EXPLICIT_CANONICAL_ROOTS:
+        raise ValueError('Incomplete assignments for explicitly marked independent roots')
+    widths = json.loads((data / 'char_widths.json').read_bytes())
+    return labels, widths
+
+
+def _explicit_canonical_renderings(payloads, format_type):
+    pure = format_type == '替换后文字列のみ(仅)保留(简单替换)'
+    if not pure and '汉字替换' not in format_type:
+        return {}
+    wanted = {word for word in payloads if word.lower() in _EXPLICIT_CANONICAL_ROOTS}
+    if not wanted:
+        return {}
+    labels, widths = _explicit_canonical_assignment_data()
+    if pure:
+        return {word: labels[word.lower()] for word in wanted}
+    from esp_replacement_json_make_module import output_format
+    return {word: output_format(word, labels[word.lower()], format_type, widths) for word in wanted}
+
+
 def _render_localized_payload(payload, local_rules, finalized, reviewed, escape):
     if payload in reviewed:
         return reviewed[payload]
@@ -527,7 +562,7 @@ def _medical_uterit_spans(text, matches, local_rules, global_rules):
 
 
 def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
-                           global_rules, html_mode, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None):
+                           global_rules, html_mode, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None, format_type=''):
     source, used = text, set()
     escape = _escape_input_symbols if html_mode else lambda value: value
     if explicit_occurrences:
@@ -556,6 +591,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     reviewed.update(_reviewed_exact_ego_renderings(payloads, local_rules, global_rules, reviewed_local_decompositions))
     reviewed.update(_reviewed_word_renderings(payloads, global_rules, reviewed_local_decompositions))
     reviewed.update(_reviewed_corpus_renderings(payloads, local_rules, global_rules, reviewed_local_decompositions))
+    if reviewed_local_decompositions and assignment_edition == 'current':
+        reviewed.update(_explicit_canonical_renderings(payloads, format_type))
 
     def render_local(payload):
         return _render_localized_payload(payload, local_rules, finalized, reviewed, escape)
@@ -749,7 +786,7 @@ def orchestrate_comprehensive_esperanto_text_replacement(
         placeholders_for_localized_replacement,
         replacements_list_for_localized_string, replacements_final_list,
         "HTML" in format_type, reviewed_local_decompositions=reviewed_local_decompositions,
-        explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition,
+        explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition, format_type=format_type,
     )
     # 4.5) 約物パディング(v2): 約物の両側に番兵付き仮想スペースを挿入し、2字語根standalone
     # (' x 'パターン)が「両隣が非文字」の境界でも発火するようにする(出力前に除去・表示不変)。
