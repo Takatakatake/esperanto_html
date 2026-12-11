@@ -21,13 +21,13 @@ import json, re, os
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(APP_DIR, "app_data")
 
-from esp_text_replacement_module import (
-    import_placeholders,
-    orchestrate_comprehensive_esperanto_text_replacement,
-)
+from esp_deployed_engine import current_engine
+
 from esp_replacement_json_make_module import convert_to_circumflex
 import esp_overlay_module as ov
 import esp_manual_draft as drafts
+
+_engine = current_engine(APP_DIR)
 
 DATA = DATA_DIR
 KANJI_JSON = os.path.join(DATA_DIR, '置換リスト_漢字.json')
@@ -65,8 +65,8 @@ def _load_lists(path):
     return GL, G2, GG
 
 
-_PS = import_placeholders(os.path.join(DATA_DIR, 'placeholders_skip.txt'))
-_PL = import_placeholders(os.path.join(DATA_DIR, 'placeholders_localcapture.txt'))
+_PS = _engine.import_placeholders(os.path.join(DATA_DIR, 'placeholders_skip.txt'))
+_PL = _engine.import_placeholders(os.path.join(DATA_DIR, 'placeholders_localcapture.txt'))
 
 
 def _render_probe(word, json_path, fmt, mode):
@@ -74,14 +74,14 @@ def _render_probe(word, json_path, fmt, mode):
     GL, G2, GG = _load_lists(json_path)
     GG = ov.merge_overlay(GG, ov.load_overlay_entries(DATA, mode, assignment_edition))
     text = " " + word + " "
-    h = orchestrate_comprehensive_esperanto_text_replacement(
+    h = _engine.orchestrate_comprehensive_esperanto_text_replacement(
         text, _PS, GL, _PL, GG, G2, fmt,
         reviewed_local_decompositions=editions.supports_reviewed_local_decompositions(json_path), assignment_edition=assignment_edition,
     )
     try:
         automatic = ov.auto_overlay_entries(h, DATA, mode, assignment_edition)
         if automatic:
-            h = orchestrate_comprehensive_esperanto_text_replacement(
+            h = _engine.orchestrate_comprehensive_esperanto_text_replacement(
                 text, _PS, GL, _PL, ov.merge_overlay(GG, automatic), G2, fmt,
                 reviewed_local_decompositions=editions.supports_reviewed_local_decompositions(json_path), assignment_edition=assignment_edition,
             )
@@ -118,11 +118,10 @@ if st.button("現在の分解を見る") and word_in:
         st.write(f"**漢字モードの分解**: `{kj}`")
         with st.expander("👀 実際の表示を見る(ルビ/漢字)", expanded=False):
             import streamlit.components.v1 as _components
-            from esp_text_replacement_module import apply_ruby_html_header_and_footer as _hf
             st.caption("注釈ルビ")
-            _components.html(_hf(_hr, RUBY_FMT), height=90, scrolling=True)
+            _components.html(_engine.apply_ruby_html_header_and_footer(_hr, RUBY_FMT), height=90, scrolling=True)
             st.caption("漢字ルビ")
-            _components.html(_hf(_hk, KANJI_FMT), height=90, scrolling=True)
+            _components.html(_engine.apply_ruby_html_header_and_footer(_hk, KANJI_FMT), height=90, scrolling=True)
         st.session_state["probe_word"] = w
         st.session_state["probe_ruby"] = rb
         if not drafts.remember_diagnosis(DATA, assignment_edition, w, rb, _probe_context):
