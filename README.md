@@ -13,7 +13,7 @@ python -m pip install -r requirements.txt
 python -m streamlit run Esperanto-Kanji-Ruby-JA/main.py
 ```
 
-同梱アプリの変換処理と辞書は[一般公開版の確定コミット](https://github.com/Takatakatake/esperanto-radiko-cjk-annotator/tree/58440fd46b56bfcabbd1efca67f2f5f94051c540)に対応します。「最新データのダウンロード」は、表示中の版で使われるこのリポジトリ内のデータを配布します。
+同梱アプリの変換処理と辞書は[一般公開版の確定コミット](https://github.com/Takatakatake/esperanto-radiko-cjk-annotator/tree/a3e21fe6ec15d2c81163cd5c9c110b782a44d2f3)に対応します。「最新データのダウンロード」は、表示中の版で使われるこのリポジトリ内のデータを配布します。
 
 ## 読本制作時の変換を再現する
 
