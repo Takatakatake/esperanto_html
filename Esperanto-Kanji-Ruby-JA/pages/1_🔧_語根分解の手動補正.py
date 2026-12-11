@@ -12,7 +12,9 @@
     壊さない。
 """
 import streamlit as st
-import esp_assignment_edition as editions
+from esp_deployed_metadata import current_editions
+
+editions = current_editions()
 import json, re, os
 
 # Resolve data from this file without changing Streamlit's working directory.

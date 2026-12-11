@@ -6,7 +6,7 @@ import re
 
 import streamlit as st
 
-import esp_assignment_edition as editions
+from esp_deployed_metadata import current_editions
 import esp_overlay_module as overlay
 from esp_replacement_json_make_module import convert_to_circumflex
 
@@ -61,8 +61,8 @@ def context_signature(data_dir, edition):
     payload = {
         "data_dir": str(Path(data_dir).resolve()),
         "edition": edition,
-        "data_signature": editions.edition_signature(data_dir, edition),
-        "placeholders": {name: editions.file_hash(Path(data_dir) / name)
+        "data_signature": current_editions().edition_signature(data_dir, edition),
+        "placeholders": {name: current_editions().file_hash(Path(data_dir) / name)
                          for name in ("placeholders_skip.txt", "placeholders_localcapture.txt")},
         # Include complete effective entries, including compatibility entries
         # without a decomposition, rather than only their word/decomp fields.
@@ -152,7 +152,7 @@ def import_diagnosis(data_dir):
 def render_import_control(data_dir, edition):
     """Render before the draft widget; clicking never saves a correction."""
     prepare_draft()
-    words = LABELS[editions.language(data_dir)]
+    words = LABELS[current_editions().language(data_dir)]
     notice = st.session_state.pop(NOTICE_KEY, None)
     if notice in words:
         (st.success if notice == "copied" else st.info)(words[notice])

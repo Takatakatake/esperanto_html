@@ -8,6 +8,25 @@ import unittest
 
 
 class DeployedEngineTests(unittest.TestCase):
+    def test_metadata_follows_same_size_update_and_keeps_prior_session(self):
+        import importlib.util
+        from unittest.mock import patch
+        app = Path(__file__).resolve().parents[1] / "Esperanto-Kanji-Ruby-JA"
+        spec = importlib.util.spec_from_file_location("deployed_meta_test", app / "esp_deployed_metadata.py")
+        loader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(loader)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "esp_assignment_edition.py"
+            with patch.object(loader, "_path", path):
+                path.write_text("def edition_signature(): return 'A'\n", encoding="utf-8")
+                first = loader.current_editions()
+                path.write_text("def edition_signature(): return 'B'\n", encoding="utf-8")
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    latest = list(pool.map(lambda _: loader.current_editions(), range(20)))
+                self.assertTrue(all(mod is latest[0] for mod in latest))
+                self.assertEqual(first.edition_signature(), "A")
+                self.assertEqual(latest[0].edition_signature(), "B")
+
     def test_same_size_update_concurrency_and_spawn(self):
         root = Path(__file__).resolve().parents[1]
         sys.path.insert(0, str(root / "Esperanto-Kanji-Ruby-JA"))

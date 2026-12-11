@@ -3,7 +3,9 @@ import gzip
 from pathlib import Path
 from urllib.parse import quote
 import streamlit as st
-import esp_assignment_edition as editions
+from esp_deployed_metadata import current_editions
+
+editions = current_editions()
 
 APP_DIR=Path(__file__).resolve().parents[1]
 DATA_DIR=APP_DIR/'app_data'

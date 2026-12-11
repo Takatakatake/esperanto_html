@@ -272,7 +272,7 @@ def edition_signature(data_dir, edition="current"):
     data = Path(data_dir).resolve()
     for name in ("char_widths.json", "user_corrections.json"):
         content[name] = file_hash(data / name)
-    for name in ("esp_text_replacement_module.py", "esp_deployed_engine.py", "esp_overlay_module.py", "esp_replacement_json_make_module.py", "esp_assignment_edition.py"):
+    for name in ("esp_text_replacement_module.py", "esp_deployed_engine.py", "esp_deployed_metadata.py", "esp_overlay_module.py", "esp_replacement_json_make_module.py", "esp_assignment_edition.py"):
         content[name] = file_hash(data.parent / name)
     content["explicit_occurrence_senses.json"] = file_hash(data / "explicit_occurrence_senses.json")
     content["esp_occurrence_senses.py"] = file_hash(data.parent / "esp_occurrence_senses.py")
