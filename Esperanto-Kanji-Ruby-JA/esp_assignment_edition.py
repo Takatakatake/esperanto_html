@@ -1,4 +1,4 @@
-"""Two assignment editions; conversion engine and learning annotations are shared."""
+"""Two assignment editions; shared engine, versioned displays and learning annotations."""
 from pathlib import Path
 from datetime import datetime, timezone
 import gzip
@@ -58,7 +58,7 @@ def supports_reviewed_local_decompositions(path):
         for name in ("置換リスト_漢字.json", "置換リスト_ルビ.json")
     }
     bundled.update(root / "assignment_editions" / "legacy" / lang / "kanji.json.gz" for lang in LABELS)
-    bundled.add(root / "assignment_editions" / "legacy" / "JA" / "ruby.json.gz")
+    bundled.update(root / "assignment_editions" / "legacy" / lang / "ruby.json.gz" for lang in LABELS)
     bundled.update((root / "Esperanto-Kanji-Ruby-JA" / "app_data" / "置換リスト_漢字_純粋置換.json",
                     root / "assignment_editions" / "legacy" / "JA" / "pure.json.gz"))
     return Path(path).resolve() in bundled
@@ -202,8 +202,10 @@ def root_dir(data_dir):
 def resolve_path(data_dir, role, edition="current"):
     checked_edition(edition)
     data = Path(data_dir).resolve()
-    if edition == "legacy" and language(data) == "JA" and role in ("ruby", "ruby_csv", "word_anno"):
-        name = {"ruby": "ruby.json.gz", "ruby_csv": "ruby.csv", "word_anno": "word_anno.json.gz"}[role]
+    if edition == "legacy" and role == "ruby":
+        return root_dir(data) / "assignment_editions" / "legacy" / language(data) / "ruby.json.gz"
+    if edition == "legacy" and language(data) == "JA" and role in ("ruby_csv", "word_anno"):
+        name = {"ruby_csv": "ruby.csv", "word_anno": "word_anno.json.gz"}[role]
         return root_dir(data) / "assignment_editions" / "legacy" / "JA" / name
     if role == "word_anno":
         return data / "word_anno.json"
@@ -322,9 +324,9 @@ def select_edition(data_dir):
                             key="_assignment_edition_widget", on_change=_remember_selection)
     st.session_state["assignment_edition"] = selected
     captions = {
-        "JA": "旧版は今回の見直し前の割り当てで固定、新版は更新を続けます。日本語の karcin 注釈は選んだ版に対応します。",
-        "ZH": "旧版固定为本轮修订前的分配，新版继续更新。两版共用最新注释。",
-        "KO": "구판은 이번 검토 전의 배정으로 고정되며 신판은 계속 갱신됩니다. 두 판은 최신 주석을 공유합니다。",
+        "JA": "旧版は今回の見直し前の割り当てで固定、新版は更新を続けます。tango などの注釈も選んだ版に対応します。",
+        "ZH": "旧版固定为本轮修订前的分配，新版继续更新。tango 等词的注释也会随所选版本切换。",
+        "KO": "구판은 이번 검토 전의 배정으로 고정되며 신판은 계속 갱신됩니다. tango 등의 주석도 선택한 판에 따라 달라집니다.",
     }
     st.caption(captions[lang])
     return selected
