@@ -510,6 +510,41 @@ def _explicit_canonical_renderings(payloads, format_type):
     return {word: output_format(word, labels[word.lower()], format_type, widths) for word in wanted}
 
 
+_CURRENT_SACCHARIDE_GLOSSES = frozenset(
+    spelling
+    for stem in ("sakarid", "monosakarid", "disakarid", "trisakarid", "polisakarid")
+    for spelling in (stem, stem.upper(), stem.capitalize())
+)
+
+
+_CURRENT_SUCROSE_GLOSSES = frozenset({"sakaroz", "Sakaroz", "SAKAROZ"})
+
+
+def _current_sugar_renderings(payloads, global_rules):
+    """Only reuse exact annotated stems. Partial dictionaries can omit any of them."""
+    wanted = _CURRENT_SACCHARIDE_GLOSSES.intersection(payloads)
+    sucrose = _CURRENT_SUCROSE_GLOSSES.intersection(payloads)
+    if not (wanted or sucrose):
+        return {}
+    results = {}
+    for old, new, _ in global_rules or ():
+        if not isinstance(old, str) or not isinstance(new, str):
+            continue
+        key = old.strip(' ')
+        if key in wanted and new.strip(' '):
+            results.setdefault(key, new.strip(' '))
+        if key == 'sakarozo' and sucrose:
+            # The typed whole word supplies the gloss, with the final o
+            # outside the ruby. Keep the spelling chosen inside each marker.
+            typed = new.strip(' ')
+            if typed.startswith('<ruby>sakaroz<rt') and typed.endswith('</ruby>o'):
+                for stem in sucrose:
+                    results.setdefault(stem, typed[:-1].replace('>sakaroz<', f'>{stem}<', 1))
+        if len(results) == len(wanted) + len(sucrose):
+            break
+    return results
+
+
 def _render_localized_payload(payload, local_rules, finalized, reviewed, escape):
     if payload in reviewed:
         return reviewed[payload]
@@ -593,6 +628,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     reviewed.update(_reviewed_corpus_renderings(payloads, local_rules, global_rules, reviewed_local_decompositions))
     if reviewed_local_decompositions and assignment_edition == 'current':
         reviewed.update(_explicit_canonical_renderings(payloads, format_type))
+        if format_type == 'HTML格式_Ruby文字_大小调整':
+            reviewed.update(_current_sugar_renderings(payloads, global_rules))
 
     def render_local(payload):
         return _render_localized_payload(payload, local_rules, finalized, reviewed, escape)
