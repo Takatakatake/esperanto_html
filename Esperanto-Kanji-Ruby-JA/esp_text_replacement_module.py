@@ -298,7 +298,13 @@ _REVIEWED_NORMAL_PATTERN = re.compile(
 _PEC_ADJECTIVES = {'pecaj': ('pec', 'aj', 0), 'Pecaj': ('pec', 'aj', 1),
                    'PECAJ': ('pec', 'aj', 2)}
 _PEC_WORD = re.compile(r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])(pecaj|Pecaj|PECAJ)(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])")
-_NORMAL_WORD_FORMS = {**_REVIEWED_WORD_FORMS, **_PEC_ADJECTIVES}
+# A standalone somateriojn can lose its first two letters to the longer
+# materiojn rule. Reuse the ordinary somateri atom, including its gloss.
+_SOMATERI_FORMS = {'somateriojn': ('somateri', 'ojn', 0),
+                   'Somateriojn': ('somateri', 'ojn', 1),
+                   'SOMATERIOJN': ('somateri', 'OJN', 2)}
+_SOMATERI_WORD = re.compile(r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])(somateriojn|Somateriojn|SOMATERIOJN)(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])")
+_NORMAL_WORD_FORMS = {**_REVIEWED_WORD_FORMS, **_PEC_ADJECTIVES, **_SOMATERI_FORMS}
 
 # In safrankolor, afrank and or can otherwise win before safran and kolor.
 # Longer ordinary endings already resolve correctly and keep their normal
@@ -693,6 +699,9 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     normal_matches = list(_REVIEWED_NORMAL_PATTERN.finditer(text)) if reviewed_local_decompositions else []
     if reviewed_local_decompositions and assignment_edition == 'current' and 'pecaj' in text.lower():
         normal_matches.extend(_PEC_WORD.finditer(text))
+        normal_matches.sort(key=lambda match: match.start())
+    if reviewed_local_decompositions and assignment_edition == 'current' and 'somateriojn' in text.lower():
+        normal_matches.extend(_SOMATERI_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
     saffron = {}
     if reviewed_local_decompositions and assignment_edition == 'current' and 'safrankolor' in text.lower():
