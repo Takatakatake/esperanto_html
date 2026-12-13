@@ -304,7 +304,25 @@ _SOMATERI_FORMS = {'somateriojn': ('somateri', 'ojn', 0),
                    'Somateriojn': ('somateri', 'ojn', 1),
                    'SOMATERIOJN': ('somateri', 'OJN', 2)}
 _SOMATERI_WORD = re.compile(r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])(somateriojn|Somateriojn|SOMATERIOJN)(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])")
-_NORMAL_WORD_FORMS = {**_REVIEWED_WORD_FORMS, **_PEC_ADJECTIVES, **_SOMATERI_FORMS}
+# The ordinary venad atom represents ven + ad. Only explicit @venad@
+# requests the deer. The noun anaso supplies the duck stem and gloss;
+# do not capture bare anas, @an@as, or parts of longer words.
+_VENADO_DUCK_FORMS = {
+    form: (anchor, ending, case)
+    for anchor, stem, endings in (
+        ('venad', 'venad', ('o', 'on', 'oj', 'ojn')),
+        ('anaso', 'anas', ('a', 'an', 'aj', 'ajn', 'e', 'en')),
+    )
+    for ending in endings
+    for case, form in enumerate((stem + ending, (stem + ending).capitalize(),
+                                 (stem + ending).upper()))
+}
+_VENADO_DUCK_WORD = re.compile(
+    r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])(" + '|'.join(_VENADO_DUCK_FORMS) +
+    r")(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])"
+)
+_NORMAL_WORD_FORMS = {**_REVIEWED_WORD_FORMS, **_PEC_ADJECTIVES, **_SOMATERI_FORMS,
+                      **_VENADO_DUCK_FORMS}
 
 # In safrankolor, afrank and or can otherwise win before safran and kolor.
 # Longer ordinary endings already resolve correctly and keep their normal
@@ -377,11 +395,12 @@ def _reviewed_word_renderings(payloads, global_rules, enabled=False, forms=_REVI
         for index, root in enumerate(_REVIEWED_WORD_STEMS.get(stem, (stem,))):
             key = case_root(root, case, index == 0)
             piece = atoms[key]
-            if root in {'ĉaro', 'ĉareto'}:
+            if root in {'ĉaro', 'ĉareto', 'anaso'}:
                 noun_ending = 'O' if case == 2 else 'o'
                 if not piece.endswith(noun_ending):
-                    raise ValueError('Reviewed cart noun lacks its literal ending: ' + key)
+                    raise ValueError('Reviewed noun lacks its literal ending: ' + key)
                 piece = piece[:-1]
+            if root in {'ĉaro', 'ĉareto'}:
                 # Annotation mode has the Esperanto root as the ruby base.
                 # Kanji ruby has the kanji base and is therefore left intact.
                 piece = re.sub(
@@ -516,7 +535,7 @@ def _reviewed_corpus_renderings(payloads, local_rules, global_rules, enabled=Fal
 # ordinary text. Only a complete @root@ in the bundled current kanji modes
 # requests the independent root from the manual assignment table.
 _EXPLICIT_CANONICAL_ROOTS = frozenset({
-    'aerosol', 'centiar', 'glosofaring', 'imperialism', 'imperialist',
+    'aerosol', 'anas', 'centiar', 'geo', 'glosofaring', 'imperialism', 'imperialist',
     'litograf', 'piroz', 'riboz',
 })
 
@@ -535,14 +554,23 @@ def _explicit_canonical_renderings(payloads, format_type):
     pure = format_type == '替换后文字列のみ(仅)保留(简单替换)'
     if not pure and '汉字替换' not in format_type:
         return {}
+    # Keep an explicit duck ending outside the root, as in @anas@o.
+    explicit_ducks = {s: s[:4] for s in payloads
+                      if s[:4].lower() == 'anas' and s[4:].lower() in
+                      ('o', 'on', 'oj', 'ojn', 'a', 'an', 'aj', 'ajn', 'e', 'en')}
     wanted = {word for word in payloads if word.lower() in _EXPLICIT_CANONICAL_ROOTS}
+    wanted.update(explicit_ducks.values())
     if not wanted:
         return {}
     labels, widths = _explicit_canonical_assignment_data()
     if pure:
-        return {word: labels[word.lower()] for word in wanted}
-    from esp_replacement_json_make_module import output_format
-    return {word: output_format(word, labels[word.lower()], format_type, widths) for word in wanted}
+        rendered = {word: labels[word.lower()] for word in wanted}
+    else:
+        from esp_replacement_json_make_module import output_format
+        rendered = {word: output_format(word, labels[word.lower()], format_type, widths)
+                    for word in wanted}
+    return {word: rendered[word] if word in rendered else rendered[explicit_ducks[word]] + word[4:]
+            for word in payloads if word in rendered or word in explicit_ducks}
 
 
 _CURRENT_SACCHARIDE_GLOSSES = frozenset(
@@ -702,6 +730,10 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.sort(key=lambda match: match.start())
     if reviewed_local_decompositions and assignment_edition == 'current' and 'somateriojn' in text.lower():
         normal_matches.extend(_SOMATERI_WORD.finditer(text))
+        normal_matches.sort(key=lambda match: match.start())
+    if reviewed_local_decompositions and assignment_edition == 'current' and (
+            'venado' in text.lower() or 'anas' in text.lower()):
+        normal_matches.extend(_VENADO_DUCK_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
     saffron = {}
     if reviewed_local_decompositions and assignment_edition == 'current' and 'safrankolor' in text.lower():
