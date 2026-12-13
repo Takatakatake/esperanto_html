@@ -299,6 +299,35 @@ _PEC_ADJECTIVES = {'pecaj': ('pec', 'aj', 0), 'Pecaj': ('pec', 'aj', 1),
                    'PECAJ': ('pec', 'aj', 2)}
 _PEC_WORD = re.compile(r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])(pecaj|Pecaj|PECAJ)(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])")
 _NORMAL_WORD_FORMS = {**_REVIEWED_WORD_FORMS, **_PEC_ADJECTIVES}
+
+# In safrankolor, afrank and or can otherwise win before safran and kolor.
+# Longer ordinary endings already resolve correctly and keep their normal
+# glosses. A complete explicit span uses the two local readings in all modes.
+_SAFRANKOLOR_FORMS = {
+    form: (form[:6], form[6:11], form[11:])
+    for ending in ('', 'a', 'an', 'aj', 'ajn', 'e', 'en', 'o', 'on', 'oj', 'ojn')
+    for word in ('safrankolor' + ending,)
+    for form in (word, word.capitalize(), word.upper())
+}
+_SAFRANKOLOR_WORD = re.compile(
+    r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])"
+    r"(safrankolor[aeo]?|Safrankolor[aeo]?|SAFRANKOLOR[AEO]?)"
+    r"(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])"
+)
+
+
+def _current_saffron_renderings(payloads, local_rules):
+    selected = set(payloads) & _SAFRANKOLOR_FORMS.keys()
+    if not selected:
+        return {}
+    needed = {piece for word in selected for piece in _SAFRANKOLOR_FORMS[word][:2]}
+    atoms = {key: value for key, value, _ in local_rules if key in needed}
+    return {word: atoms[first] + atoms[second] + ending
+            for word in selected
+            for first, second, ending in (_SAFRANKOLOR_FORMS[word],)
+            if first in atoms and second in atoms}
+
+
 _REVIEWED_CART_GLOSS = '車'
 
 
@@ -649,6 +678,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     reviewed.update(_reviewed_corpus_renderings(payloads, local_rules, global_rules, reviewed_local_decompositions))
     if reviewed_local_decompositions and assignment_edition == 'current':
         reviewed.update(_explicit_canonical_renderings(payloads, format_type))
+        reviewed.update(_current_saffron_renderings(payloads, local_rules))
         if format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type:
             reviewed.update(_current_trikromi_renderings(payloads, global_rules))
         if format_type == 'HTML格式_Ruby文字_大小调整':
@@ -664,6 +694,12 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     if reviewed_local_decompositions and assignment_edition == 'current' and 'pecaj' in text.lower():
         normal_matches.extend(_PEC_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
+    saffron = {}
+    if reviewed_local_decompositions and assignment_edition == 'current' and 'safrankolor' in text.lower():
+        matches = list(_SAFRANKOLOR_WORD.finditer(text))
+        saffron = _current_saffron_renderings((m.group(1) for m in matches), local_rules)
+        normal_matches.extend(m for m in matches if m.group(1) in saffron)
+        normal_matches.sort(key=lambda match: match.start())
     # Do not pre-empt a longer explicit correction (including a legacy phrase
     # entry) by capturing a reviewed word inside its input span.
     if normal_matches:
@@ -678,6 +714,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         [match.group(1) for match in normal_matches], global_rules, reviewed_local_decompositions,
         forms=_NORMAL_WORD_FORMS,
     )
+    normal_renderings.update(saffron)
     text, corrected = _capture_marker_spans(
         text, normal_matches, _marker_tokens([], '@', source, used), normal_renderings.__getitem__,
     )
