@@ -573,6 +573,53 @@ def _explicit_canonical_renderings(payloads, format_type):
             for word in payloads if word in rendered or word in explicit_ducks}
 
 
+
+# In anasido, the unrelated verb sid may otherwise win across the boundary.
+# In egabio, eg is too short for the ordinary rules. Read both compounds
+# from the selected language's existing atoms, including inflected forms.
+_DUCK_FIR_PARTS = {
+    word: (word[:len(first)], word[len(first):len(stem)], word[len(stem):])
+    for first, second in (('anas', 'id'), ('eg', 'abi'))
+    for stem in (first + second,)
+    for ending in ('', 'a', 'an', 'aj', 'ajn', 'e', 'en', 'o', 'on', 'oj', 'ojn')
+    for word in (stem + ending, (stem + ending).capitalize(), (stem + ending).upper())
+}
+_DUCK_FIR_WORD = re.compile(
+    r"(?<![\w@%'’])(" + '|'.join(_DUCK_FIR_PARTS) + r")(?![\w@%'’])"
+)
+_DUCK_FIR_MARKED = re.compile(
+    r"(?<![\w@%'’])@(anas|eg)@(id|abi)([ao]j?n?|en?)?(?![\w@%'’])", re.I
+)
+
+
+def _duck_fir_renderings(payloads, local_rules, format_type):
+    selected = set(payloads) & _DUCK_FIR_PARTS.keys()
+    if not selected:
+        return {}
+    needed = {piece for word in selected for piece in _DUCK_FIR_PARTS[word][:2]}
+    atoms = {key: value for key, value, _ in local_rules if key in needed}
+    # The local anas rule itself represents an + as in the kanji tables.
+    atoms.update(_explicit_canonical_renderings(needed, format_type))
+    return {word: atoms[first] + atoms[second] + ending
+            for word in selected
+            for first, second, ending in (_DUCK_FIR_PARTS[word],)
+            if first in atoms and second in atoms}
+
+
+def _expand_duck_fir_marks(text, matches):
+    # @anas@ido and @eg@abio use the same atoms as @anasido@ and @egabio@.
+    # Respect the marker parser and never reinterpret skipped text or email.
+    spans = {m.span() for m in matches}
+
+    def expand(m):
+        word = m[1] + m[2] + (m[3] or '')
+        if word in _DUCK_FIR_PARTS and (m.start(), m.end(1) + 1) in spans:
+            return '@' + word + '@'
+        return m[0]
+
+    return _DUCK_FIR_MARKED.sub(expand, text)
+
+
 _CURRENT_SACCHARIDE_GLOSSES = frozenset(
     spelling
     for stem in ("sakarid", "monosakarid", "disakarid", "trisakarid", "polisakarid")
@@ -696,6 +743,14 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             _marker_tokens(skip_tokens, '%', source, used), escape,
         )
     matches = _at_enclosed_matches(text, [token for token, _ in skipped] if explicit_occurrences else ())
+    compounds = (reviewed_local_decompositions and assignment_edition == 'current' and
+                 ('anas' in text.lower() or 'egab' in text.lower() or '@eg@' in text.lower()))
+    if compounds and matches:
+        # Moving one delimiter leaves every neighboring match at the same offset.
+        expanded = _expand_duck_fir_marks(text, matches)
+        if expanded != text:
+            text = expanded
+            matches = _at_enclosed_matches(text, [t for t, _ in skipped] if explicit_occurrences else ())
     overrides = {}
     if matches and reviewed_local_decompositions and assignment_edition == "current" and "uter" in text.lower():
         matches, overrides = _medical_uterit_spans(text, matches, local_rules, global_rules)
@@ -713,6 +768,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     if reviewed_local_decompositions and assignment_edition == 'current':
         reviewed.update(_explicit_canonical_renderings(payloads, format_type))
         reviewed.update(_current_saffron_renderings(payloads, local_rules))
+        if compounds:
+            reviewed.update(_duck_fir_renderings(payloads, local_rules, format_type))
         if format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type:
             reviewed.update(_current_trikromi_renderings(payloads, global_rules))
         if format_type == 'HTML格式_Ruby文字_大小调整':
@@ -735,6 +792,12 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             'venado' in text.lower() or 'anas' in text.lower()):
         normal_matches.extend(_VENADO_DUCK_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
+    duck_fir = {}
+    if compounds:
+        matches = list(_DUCK_FIR_WORD.finditer(text))
+        duck_fir = _duck_fir_renderings((m.group(1) for m in matches), local_rules, format_type)
+        normal_matches.extend(m for m in matches if m.group(1) in duck_fir)
+        normal_matches.sort(key=lambda match: match.start())
     saffron = {}
     if reviewed_local_decompositions and assignment_edition == 'current' and 'safrankolor' in text.lower():
         matches = list(_SAFRANKOLOR_WORD.finditer(text))
@@ -756,6 +819,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         forms=_NORMAL_WORD_FORMS,
     )
     normal_renderings.update(saffron)
+    normal_renderings.update(duck_fir)
     text, corrected = _capture_marker_spans(
         text, normal_matches, _marker_tokens([], '@', source, used), normal_renderings.__getitem__,
     )
