@@ -545,6 +545,27 @@ def _current_sugar_renderings(payloads, global_rules):
     return results
 
 
+# In this process, tri + kromi means three colours. Keep the ordinary
+# boundaries and layout, including noun/adjective endings inside @...@.
+# Neither the metal @kromi@ nor the separate @tri@@kromi@ is in scope.
+_CURRENT_TRIKROMI_FORMS = {
+    word: word[:len("trikromi")]
+    for ending in ('', 'o', 'on', 'oj', 'ojn', 'a', 'an', 'aj', 'ajn', 'e', 'en')
+    for form in ('trikromi' + ending,)
+    for word in (form, form.capitalize(), form.upper())
+}
+
+
+def _current_trikromi_renderings(payloads, global_rules):
+    wanted = set(payloads).intersection(_CURRENT_TRIKROMI_FORMS)
+    if not wanted:
+        return {}
+    stems = {_CURRENT_TRIKROMI_FORMS[word] for word in wanted}
+    anchors = _finalized_global_renderings_for_exact_matches(stems, global_rules, stems)
+    return {word: anchors[stem] + word[len(stem):]
+            for word in wanted for stem in (_CURRENT_TRIKROMI_FORMS[word],) if stem in anchors}
+
+
 def _render_localized_payload(payload, local_rules, finalized, reviewed, escape):
     if payload in reviewed:
         return reviewed[payload]
@@ -628,6 +649,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     reviewed.update(_reviewed_corpus_renderings(payloads, local_rules, global_rules, reviewed_local_decompositions))
     if reviewed_local_decompositions and assignment_edition == 'current':
         reviewed.update(_explicit_canonical_renderings(payloads, format_type))
+        if format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type:
+            reviewed.update(_current_trikromi_renderings(payloads, global_rules))
         if format_type == 'HTML格式_Ruby文字_大小调整':
             reviewed.update(_current_sugar_renderings(payloads, global_rules))
 
