@@ -727,6 +727,22 @@ def _medical_uterit_spans(text, matches, local_rules, global_rules):
                   key=lambda m: m.start()), replacements
 
 
+def _tetra_bird_overrides(text, matches, global_rules):
+    """Distinguish @tetra@o from prefix @tetra@ and genus @tetraon@."""
+    targets = {}
+    for match in matches:
+        mark = match.group(1)
+        if mark.lower() == 'tetra' and re.match(r'(?i:ojn|oj|on|o)(?!\w)', text[match.end():]):
+            # Only the stem lies inside the markers. Leave the typed ending intact.
+            targets[match.start()] = (mark + ('O' if mark.isupper() else 'o'), 1)
+        elif mark.lower() in ('tetrao', 'tetraoj', 'tetraojn'):
+            targets[match.start()] = (mark, 0)
+    forms = {word for word, _ in targets.values()}
+    values = _finalized_global_renderings_for_exact_matches(forms, global_rules, forms)
+    return {pos: values[word][:-trim] if trim else values[word]
+            for pos, (word, trim) in targets.items() if word in values}
+
+
 def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                            global_rules, html_mode, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None, format_type=''):
     source, used = text, set()
@@ -754,6 +770,10 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     overrides = {}
     if matches and reviewed_local_decompositions and assignment_edition == "current" and "uter" in text.lower():
         matches, overrides = _medical_uterit_spans(text, matches, local_rules, global_rules)
+    if (matches and reviewed_local_decompositions and assignment_edition == 'current'
+            and 'tetra' in text.lower()
+            and (format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type)):
+        overrides.update(_tetra_bird_overrides(text, matches, global_rules))
     payloads = [text[m.start(1):m.end(1)] for m in matches]
     if reviewed_local_decompositions and assignment_edition == 'current':
         exact_forms = _LOCALIZED_GLOBAL_EXACT_REVIEWED | _CURRENT_PECAJ_INFLECTIONS
