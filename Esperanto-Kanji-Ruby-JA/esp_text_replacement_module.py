@@ -743,6 +743,41 @@ def _tetra_bird_overrides(text, matches, global_rules):
             for pos, (word, trim) in targets.items() if word in values}
 
 
+# In metriajn the longer triajn rule can take the final six letters.
+_METRIAJN = re.compile(r"(?<![\w@%'’])(metriajn|Metriajn|METRIAJN)(?![\w@%'’])")
+
+
+# A marked metr alone denotes the unit. When the complete measurement stem is
+# explicitly segmented, consult its existing ordinary rule for the spelling
+# of each atom (including the connecting vowel and the language's own gloss).
+_MARKED_MEASUREMENT = re.compile(
+    r"(?<![\w@])(@(?:geo|dia|peri|izo)@@metr@|@term@o@metr@|@metr@o@logi@)"
+    r"(?=(?:[oa]j?n?|en?)?(?![\w@]))", re.I
+)
+
+
+def _measurement_spans(text, matches, global_rules):
+    spans = {m.span() for m in matches}
+    selected = []
+    for m in _MARKED_MEASUREMENT.finditer(text):
+        # Keep percentage regions and email addresses under the marker parser.
+        parts = [x.span() for x in AT_PATTERN.finditer(text, *m.span())]
+        if len(parts) == 2 and all(part in spans for part in parts):
+            selected.append((m, parts, m[1].replace('@', '')))
+    if not selected:
+        return matches, {}
+    stems = {stem for _, _, stem in selected}
+    ordinary = _finalized_global_renderings_for_exact_matches(stems, global_rules, stems)
+    removed, combined, overrides = set(), [], {}
+    for m, parts, stem in selected:
+        if stem in ordinary:
+            removed.update(parts)
+            combined.append(m)
+            overrides[m.start()] = ordinary[stem]
+    return sorted([m for m in matches if m.span() not in removed] + combined,
+                  key=lambda m: m.start()), overrides
+
+
 def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                            global_rules, html_mode, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None, format_type=''):
     source, used = text, set()
@@ -774,6 +809,9 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             and 'tetra' in text.lower()
             and (format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type)):
         overrides.update(_tetra_bird_overrides(text, matches, global_rules))
+    if matches and reviewed_local_decompositions and assignment_edition == "current" and "@metr@" in text.lower():
+        matches, measurements = _measurement_spans(text, matches, global_rules)
+        overrides.update(measurements)
     payloads = [text[m.start(1):m.end(1)] for m in matches]
     if reviewed_local_decompositions and assignment_edition == 'current':
         exact_forms = _LOCALIZED_GLOBAL_EXACT_REVIEWED | _CURRENT_PECAJ_INFLECTIONS
@@ -812,6 +850,14 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             'venado' in text.lower() or 'anas' in text.lower()):
         normal_matches.extend(_VENADO_DUCK_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
+    measured = {}
+    if reviewed_local_decompositions and assignment_edition == 'current' and 'metriajn' in text.lower():
+        forms = list(_METRIAJN.finditer(text))
+        stems = {m[1][:-3] for m in forms}
+        anchors = _finalized_global_renderings_for_exact_matches(stems, global_rules, stems)
+        measured = {m[1]: anchors[m[1][:-3]] + m[1][-3:] for m in forms if m[1][:-3] in anchors}
+        normal_matches.extend(m for m in forms if m[1] in measured)
+        normal_matches.sort(key=lambda m: m.start())
     duck_fir = {}
     if compounds:
         matches = list(_DUCK_FIR_WORD.finditer(text))
@@ -839,6 +885,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         forms=_NORMAL_WORD_FORMS,
     )
     normal_renderings.update(saffron)
+    normal_renderings.update(measured)
     normal_renderings.update(duck_fir)
     text, corrected = _capture_marker_spans(
         text, normal_matches, _marker_tokens([], '@', source, used), normal_renderings.__getitem__,
