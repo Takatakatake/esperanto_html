@@ -47,7 +47,7 @@ acidimetr,酸计ᴹ
 acipenser,鱼ᴬᴾ
 ad,行
 adapt,适ᴬ
-adaptometri,适ᴬ测ᴹᵀ
+adaptometri,适ᴬ计ᴹᵀ
 adaĝ,慢ᴬ
 adekvat,适ᴬᴰ
 aden,腺ᴬ
@@ -97,7 +97,7 @@ aerolit,气石ᴸᵀ
 aerolog,气学家
 aerologi,气学ᴸᴳ
 aerometr,气计ᴹ
-aerometri,气测ᴹᵀ
+aerometri,气计ᴹᵀ
 aeronaŭt,气航ᴺᴬ
 aeronaŭtik,气航ᴺᴬ学ᴵ
 aeroplan,气划
@@ -302,7 +302,7 @@ alk,驼鹿
 alka,鸟ᴬᴬ
 alkal,碱ᴬ
 alkaloid,碱ᴬ似ᴼ
-alkalometri,碱ᴬ测ᴹᵀ
+alkalometri,碱ᴬ计ᴹᵀ
 alkekeng,茄ᴬ
 alkemi,炼金
 alkemil,草ᴬᴸᴷ
@@ -339,7 +339,7 @@ alternator,替具ᴬ
 altimetr,高计ᴹᴬᴵ
 altitud,高ᴬᵀ
 altometr,高计ᴹ
-altometri,高测ᴹᵀ
+altometri,高计ᴹᵀ
 altru,他ᴬ
 altruism,他ᴬ主义
 altruist,他ᴬ家
@@ -465,7 +465,7 @@ anem,风ᴬ
 anemi,贫血
 anemogram,风ᴬ图ᴳᴹ
 anemometr,风ᴬ计ᴹ
-anemometri,风ᴬ测ᴹᵀ
+anemometri,风ᴬ计ᴹᵀ
 anemon,银莲
 aneroid,无液
 anestez,无ᴬ感ᴱ
@@ -561,7 +561,7 @@ antropofag,人ᴬ吞
 antropoid,人ᴬ似ᴼ
 antropolog,人ᴬ学家
 antropologi,人ᴬ学ᴸᴳ
-antropometri,人ᴬ测ᴹᵀ
+antropometri,人ᴬ计ᴹᵀ
 antropomorf,人ᴬ形ᴹ
 antropomorfism,人ᴬ形ᴹ主义
 anturi,草ᴬᴺᵀ
@@ -1039,7 +1039,7 @@ batalion,营ᴮᵀ
 batat,甘薯
 bateri,电ᴮ
 batometr,深ᴮ计ᴹ
-batometri,深ᴮ测ᴹᵀ
+batometri,深ᴮ计ᴹᵀ
 batrak,蛙ᴮ
 batu,围猎
 bav,口水
@@ -1146,7 +1146,7 @@ biokemi,生ᴮᴼ化学
 biolog,生ᴮᴼ学家
 biologi,生ᴮ
 biomas,生ᴮᴼ团ᴹ
-biometri,生ᴮᴼ测ᴹᵀ
+biometri,生ᴮᴼ计ᴹᵀ
 biont,生ᴮᴵ在ᴼ
 biontologi,生ᴮᴵ在ᴼ学ᴸᴳ
 biosfer,生ᴮᴼ球ˢ
@@ -1486,7 +1486,7 @@ cikl,环ᶜ
 ciklamen,花ᶜ
 ciklogir,直升机ᶜ
 ciklometr,环ᶜ计ᴹ
-ciklometri,环ᶜ测ᴹᵀ
+ciklometri,环ᶜ计ᴹᵀ
 ciklon,气旋
 ciklop,巨ᶜ
 cikoni,鸟ᶜ
@@ -1693,7 +1693,7 @@ dendrologi,树ᴰ学ᴸᴳ
 denominator,分母
 dens,密
 densometr,密计ᴹ
-densometri,密测ᴹᵀ
+densometri,密计ᴹᵀ
 densteti,羊齿ᴰᴺ
 dent,齿
 dental,齿ᴰᴸ
@@ -1775,7 +1775,7 @@ dializ,透析
 dialog,话ᴰ
 diamagnet,反磁
 diamant,钻ᴰ
-diametr,通ᴰ测ᴹᴱ
+diametr,通ᴰ计ᴹ
 diant,石ᴰ
 diare,泻ᴰ
 diaskop,通ᴰ镜ˢᴷ
@@ -2818,7 +2818,7 @@ fonograf,声ᶠᴼ记ᴳ
 fonogram,声ᶠᴼ字ᴳᴹ
 fonologi,声ᶠᴼ学ᴸᴳ
 fonometr,声ᶠᴼ计ᴹ
-fonometri,声ᶠᴼ测ᴹᵀ
+fonometri,声ᶠᴼ计ᴹᵀ
 fonon,声子
 fonoskop,声ᶠᴼ镜ˢᴷ
 font,泉
@@ -2873,7 +2873,7 @@ fotokemi,光ᶠ化学
 fotokromi,拍色ᴷᴵ
 fotolitografi,拍石ᴸᵀ志ᴳ
 fotometr,光ᶠ计ᴹ
-fotometri,光ᶠ测ᴹᵀ
+fotometri,光ᶠ计ᴹᵀ
 foton,光子
 fotosfer,光ᶠ球ˢ
 fotosintez,光ᶠ合ˢ
@@ -3134,8 +3134,8 @@ geokemi,地ᴳ化学
 geokronologi,地ᴳ时ᴷ学ᴸᴳ
 geolog,地ᴳ学家
 geologi,地ᴳ学ᴸᴳ
-geometr,地ᴳ测ᴹᴱ
-geometri,地ᴳ测ᴹᵀ
+geometr,地ᴳ计ᴹ
+geometri,地ᴳ计ᴹᵀ
 geomorfologi,地ᴳ形ᴹ学ᴸᴳ
 geopolitik,地ᴳ政
 georgin,菊ᴳ
@@ -3276,7 +3276,7 @@ gong,锣ᴳ
 goni,角ᴳ
 gonidi,藻ᴳ
 goniometr,角ᴳ计ᴹ
-goniometri,角ᴳ测ᴹᵀ
+goniometri,角ᴳ计ᴹᵀ
 gonokok,淋菌
 gonokokemi,淋菌血ᴱ
 gordi,虫ᴳᴿ
@@ -3327,11 +3327,11 @@ gratiol,草ᴳᵀ
 gratul,贺
 grav,重ᴳ
 graved,孕
-gravimetri,重ᴳ测ᴹᵀ
+gravimetri,重ᴳ计ᴹᵀ
 graviol,果ᴳᴸ
 gravit,引ᴳ
 gravitometr,引ᴳ计ᴹ
-gravitometri,引ᴳ测ᴹᵀ
+gravitometri,引ᴳ计ᴹᵀ
 gravur,刻ᴳ
 greb,潜鸟ᴳᴿ
 greft,移植
@@ -3594,7 +3594,7 @@ hidroliz,水ᴴ解ᴸ
 hidrolog,水ᴴ学家
 hidrologi,水ᴴ学ᴸᴳ
 hidrometr,水ᴴ计ᴹ
-hidrometri,水ᴴ测ᴹᵀ
+hidrometri,水ᴴ计ᴹᵀ
 hidroplan,水ᴴ划
 hidrosfer,水ᴴ球ˢ
 hidrostatik,水ᴴ静ˢ
@@ -3618,7 +3618,7 @@ higrocib,茸ᴴᴳ
 higrofor,茸ᴴᴿ
 higrograf,湿ᴴᴳ记ᴳ
 higrometr,湿ᴴᴳ计ᴹ
-higrometri,湿ᴴᴳ测ᴹᵀ
+higrometri,湿ᴴᴳ计ᴹᵀ
 higroskop,湿ᴴᴳ镜ˢᴷ
 hihi,嘻
 hikori,木ᴴᴷ
@@ -3682,7 +3682,7 @@ hips,高ᴴ
 hipsipet,鸟ᴴˢ
 hipsogram,高ᴴ图ᴳᴹ
 hipsometr,高ᴴ计ᴹ
-hipsometri,高ᴴ测ᴹᵀ
+hipsometri,高ᴴ计ᴹᵀ
 hipurid,草ᴴᴾ
 hirak,蹄兔ᴴ
 hirt,蓬ᴴ
@@ -3988,7 +3988,7 @@ interez,利ᴵ
 interfac,间面
 interfer,涉ᴵ
 interferometr,涉ᴵ计ᴹ
-interferometri,涉ᴵ测ᴹᵀ
+interferometri,涉ᴵ计ᴹᵀ
 interfon,间声ᶠᴼ
 interlingvist,间语家
 interlingvistik,间学ᴸᴺ
@@ -4075,8 +4075,8 @@ izolepid,草ᴵᴸ
 izoleŭcin,等ᴵ亮ᴸ
 izolmetr,隔计ᴹ
 izomer,异构
-izometr,等ᴵ米
-izometri,等ᴵ测ᴹᵀ
+izometr,等ᴵ计ᴹ
+izometri,等ᴵ计ᴹᵀ
 izomorf,等ᴵ形ᴹ
 izomorfi,等ᴵ形ᴹᴵ
 izopod,等ᴵ足ᴾᴼ
@@ -4129,7 +4129,7 @@ jodid,碘化ᴵᴰ
 jodil,碘基ᴵ
 jodl,假声
 jodoform,碘形
-jodometri,碘测ᴹᵀ
+jodometri,碘计ᴹᵀ
 jogurt,酸乳
 johimb,木ᴶᴴ
 jon,离子
@@ -4783,9 +4783,9 @@ kolonel,上校
 koloni,殖
 kolor,色
 kolormetr,色计ᴹ
-kolormetri,色测ᴹᵀ
+kolormetri,色计ᴹᵀ
 kolorometr,色计ᴹᴷᴼ
-kolorometri,色测ᴹᵀᴷᴼ
+kolorometri,色计ᴹᵀᴷᴼ
 kolos,巨ᴷ
 kolostr,初乳
 kolport,贩ᴷ
@@ -5127,7 +5127,7 @@ kran,栓
 krangon,虾ᴷᴺ
 krani,颅
 kraniologi,颅学ᴸᴳ
-kraniometri,颅测ᴹᵀ
+kraniometri,颅计ᴹᵀ
 krank,曲柄
 krasul,厚叶
 krat,治ᴷ
@@ -5173,7 +5173,7 @@ krin,颈毛
 krinum,草ᴷᵁ
 krio,冻
 kriogenik,冻生ᴳ学ᴵ
-kriometri,冻测ᴹᵀ
+kriometri,冻计ᴹᵀ
 krioskopi,冻镜ˢᴷ
 kriostat,冻态
 krioterapi,冻疗
@@ -5220,7 +5220,7 @@ kronik,慢
 kronograf,时ᴷ记ᴳ
 kronologi,时ᴷ学ᴸᴳ
 kronometr,时ᴷ计ᴹ
-kronometri,时ᴷ测ᴹᵀ
+kronometri,时ᴷ计ᴹᵀ
 kronostratigrafi,时ᴷ层ˢᵀ志ᴳ
 krop,食袋
 krotal,蛇ᴷᵀ
@@ -6081,11 +6081,11 @@ metodologi,方法学
 metoksi,甲氧
 metonimi,喻ᴹᴺ
 metr,米
-metri,测ᴹᵀ
+metri,计ᴹᵀ
 metrik,量ᴹ
 metro,地铁
 metroksil,棕ᴹ
-metrologi,米学ᴸᴳ
+metrologi,计ᴹ学ᴸᴳ
 metronom,计ᴹ律ᴺᴼ
 metropol,都
 metropoliten,地铁ᴹᴾ
@@ -6798,7 +6798,7 @@ optimism,乐ᴼᴾ主义
 optimist,乐ᴼᴾ家
 optimum,优ᴼ
 optometr,视ᴼ计ᴹ
-optometri,视ᴼ测ᴹᵀ
+optometri,视ᴼ计ᴹᵀ
 opul,木ᴼᴾ
 opunti,草ᴼᴾ
 or,金
@@ -7173,7 +7173,7 @@ pelikan,鸟ᴾᴸ
 pelmel,乱ᴾ
 pelt,皮ᴾ
 pelv,盆
-pelvometri,盆测ᴹᵀ
+pelvometri,盆计ᴹᵀ
 pemikan,干肉
 pen,努
 penal,罚ᴾᴸ
@@ -7223,7 +7223,7 @@ perikard,围ᴾ心ᴷᴬ
 perikardi,围ᴾ心ᴷᴰ
 perikardiit,围ᴾ心ᴷᴰ炎ᵀ
 perilj,草ᴾᴶ
-perimetr,围ᴾ测ᴹᴱ
+perimetr,围ᴾ计ᴹ
 period,期ᴾ
 periost,围ᴾ骨
 periskop,围ᴾ镜ˢᴷ
@@ -7409,7 +7409,7 @@ pland,足底
 plane,翼
 planed,星ᴾ
 planimetr,平ᴾ计ᴹ
-planimetri,平ᴾ测ᴹᵀ
+planimetri,平ᴾ计ᴹᵀ
 plank,板
 plankton,浮游
 plant,植
@@ -8329,7 +8329,7 @@ sakar,蔗
 sakarat,蔗盐ᴬ
 sakarid,蔗子
 sakarometr,蔗计ᴹ
-sakarometri,蔗测ᴹᵀ
+sakarometri,蔗计ᴹᵀ
 sakaromicet,蔗菌ᴹᶜ
 sakaroz,蔗糖ᴼ
 sake,酒ˢ
@@ -8508,7 +8508,7 @@ senjor,主ˢᴺ
 sens,感ˢˢ
 sensaci,轰动
 sensitiv,草ˢⱽ
-sensometri,感ˢˢ测ᴹᵀ
+sensometri,感ˢˢ计ᴹᵀ
 sent,感
 sentenc,谚ˢ
 sentiment,感ˢᴹ
@@ -8877,7 +8877,7 @@ spektr,谱
 spektrograf,谱记ᴳ
 spektrogram,谱图ᴳᴹ
 spektrometr,谱计ᴹ
-spektrometri,谱测ᴹᵀ
+spektrometri,谱计ᴹᵀ
 spektroskop,谱镜ˢᴷ
 spektroskopi,谱镜ˢᴷˢᴵ
 spekul,投ˢ
@@ -8920,7 +8920,7 @@ spiritualist,灵ˢᴸ家
 spirogir,藻ˢᴾ
 spiroket,螺旋体
 spirometr,息计ᴹ
-spirometri,息测ᴹᵀ
+spirometri,息计ᴹᵀ
 spit,逆ˢ
 splen,郁ˢ
 splend,灿
@@ -8993,7 +8993,7 @@ steg,支ˢ
 stegosaŭr,龙ˢᴳ
 stek,肉排
 stekio,配比
-stekiometri,配比测ᴹᵀ
+stekiometri,配比计ᴹᵀ
 stel,星
 stelari,草ˢᴱ
 stele,碑ˢ
@@ -9004,7 +9004,7 @@ stereo,立体
 stereofon,立体声ᶠᴼ
 stereofoni,立体声ᶠᴼˢᴵ
 stereografi,立体志ᴳ
-stereometri,立体测ᴹᵀ
+stereometri,立体计ᴹᵀ
 stereoplanigraf,立体划记ᴳ
 stereoskop,立体镜ˢᴷ
 stereoskopi,立体镜ˢᴷˢᴵ
@@ -9334,7 +9334,7 @@ telekomand,远令ᴷ
 telekopi,远复
 teleks,电传
 telemetr,远计ᴹ
-telemetri,远测ᴹᵀ
+telemetri,远计ᴹᵀ
 telepati,远情
 teler,盘
 teleskop,远镜ˢᴷ
@@ -9371,7 +9371,7 @@ tenon,凸ᵀ
 tenor,男高音
 tensi,压ᵀ
 tensimetr,压ᵀ计ᴹ
-tensimetri,压ᵀ测ᴹᵀ
+tensimetri,压ᵀ计ᴹᵀ
 tensiometr,压ᵀ计ᴹᵀᴼ
 tent,诱
 tentakl,触手
@@ -9425,7 +9425,7 @@ termokaŭter,热ᵀ灼
 termokupl,热ᵀ连ᴷ
 termologi,热ᵀ学ᴸᴳ
 termometr,热ᵀ计ᴹ
-termometri,热ᵀ测ᴹᵀ
+termometri,热ᵀ计ᴹᵀ
 termonukle,热ᵀ核ᴺ
 termopar,热ᵀ偶
 termoregulig,热ᵀ规使
@@ -9666,7 +9666,7 @@ tridakn,贝ᵀᴷ
 trigl,鱼ᵀᴿ
 trigon,三角ᵀᴿ
 trigonel,豆ᵀ
-trigonometri,三角ᵀᴿ测ᴹᵀ
+trigonometri,三角ᵀᴿ计ᴹᵀ
 trik,织ᵀᴿ
 trikin,蠕ᵀ
 trikofit,毛癣菌
