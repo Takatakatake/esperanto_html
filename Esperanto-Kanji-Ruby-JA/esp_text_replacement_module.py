@@ -342,15 +342,42 @@ _SAFRANKOLOR_WORD = re.compile(
 )
 
 
-def _current_saffron_renderings(payloads, local_rules):
-    selected = set(payloads) & _SAFRANKOLOR_FORMS.keys()
+# Only these two ordinary compounds can use the bare ik/on rule by
+# mistake. Leave explicit word boundaries and annotation mode untouched.
+_ICON_COMPOUNDS = {
+    word: (word[:4], word[4:len(stem)], word[len(stem):])
+    for stem in ('ikonart', 'ikonaĵ')
+    for ending in ('', 'o', 'on', 'oj', 'ojn', 'a', 'an', 'aj', 'ajn', 'e', 'en')
+    for word in (stem + ending, (stem + ending).capitalize(), (stem + ending).upper())
+}
+# The general x-system accepts Jx, but not JX. Limit this additional
+# spelling to the reviewed compound and its valid boundary variants.
+_ICON_CAPITAL_X = re.compile(
+    r"(?<![\w@%'’])(?:IKONAJX|@IKON@AJX|@IKON@@AJX@|@IKONAJX@|IKON@AJX@)"
+    r"(?:[AO]J?N?|EN?)?(?![\w@%'’])"
+)
+# In @anthelion@ the final on is grammatical, not the fraction suffix.
+# Also leave @ant@@heli@ and @ik@on untouched.
+_REVIEWED_WHOLE_FORM = re.compile(
+    r"(?<![\w@%'’])@(antheli|antistrof|ikonart|ikonaĵ|ikonajx)([ao]j?n?|en?)@(?![\w@%'’])", re.I
+)
+_ICON_PART = re.compile(
+    r"(?<![\w@%'’])(?:@(ikon)@(art)|(ikon)@(art|aĵ)@)(?=(?:[ao]j?n?|en?)?(?![\w@%'’]))", re.I
+)
+_ICON_COMPOUND_WORD = re.compile(
+    r"(?<![\w@%'’])(" + '|'.join(_ICON_COMPOUNDS) + r")(?![\w@%'’])"
+)
+
+
+def _current_compound_renderings(payloads, local_rules, forms=_SAFRANKOLOR_FORMS):
+    selected = set(payloads) & forms.keys()
     if not selected:
         return {}
-    needed = {piece for word in selected for piece in _SAFRANKOLOR_FORMS[word][:2]}
+    needed = {piece for word in selected for piece in forms[word][:2]}
     atoms = {key: value for key, value, _ in local_rules if key in needed}
     return {word: atoms[first] + atoms[second] + ending
             for word in selected
-            for first, second, ending in (_SAFRANKOLOR_FORMS[word],)
+            for first, second, ending in (forms[word],)
             if first in atoms and second in atoms}
 
 
@@ -537,7 +564,7 @@ def _reviewed_corpus_renderings(payloads, local_rules, global_rules, enabled=Fal
 # ordinary text. Only a complete @root@ in the bundled current kanji modes
 # requests the independent root from the manual assignment table.
 _EXPLICIT_CANONICAL_ROOTS = frozenset({
-    'aerosol', 'anas', 'centiar', 'geo', 'glosofaring', 'imperialism', 'imperialist',
+    'aerosol', 'anas', 'antheli', 'centiar', 'geo', 'glosofaring', 'imperialism', 'imperialist',
     'litograf', 'piroz', 'riboz',
 })
 
@@ -863,6 +890,14 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             text, list(PERCENT_PATTERN.finditer(text)),
             _marker_tokens(skip_tokens, '%', source, used), escape,
         )
+    if reviewed_local_decompositions and assignment_edition == "current":
+        if "@" in text and any(key in text.lower() for key in ("antheli", "antistrof", "ikon")):
+            text = _REVIEWED_WHOLE_FORM.sub(r"@\1@\2", text)
+        if "AJX" in text:
+            text = _ICON_CAPITAL_X.sub(lambda m: m[0].replace("AJX", "AĴ"), text)
+        if "@" in text and "ikon" in text.lower():
+            # A lone boundary beside art can otherwise lose the stem to ten.
+            text = _ICON_PART.sub(lambda m: "@" + (m[1] or m[3]) + "@@" + (m[2] or m[4]) + "@", text)
     ephedrine = (reviewed_local_decompositions and assignment_edition == "current"
                  and "efedr" in text.lower() and "@" in text)
     if ephedrine:
@@ -906,7 +941,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     reviewed.update(_reviewed_corpus_renderings(payloads, local_rules, global_rules, reviewed_local_decompositions))
     if reviewed_local_decompositions and assignment_edition == 'current':
         reviewed.update(_explicit_canonical_renderings(payloads, format_type))
-        reviewed.update(_current_saffron_renderings(payloads, local_rules))
+        reviewed.update(_current_compound_renderings(payloads, local_rules))
         if compounds:
             reviewed.update(_duck_fir_renderings(payloads, local_rules, format_type))
         if format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type:
@@ -945,11 +980,19 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         duck_fir = _duck_fir_renderings((m.group(1) for m in matches), local_rules, format_type)
         normal_matches.extend(m for m in matches if m.group(1) in duck_fir)
         normal_matches.sort(key=lambda match: match.start())
-    saffron = {}
+    compounds_found = {}
     if reviewed_local_decompositions and assignment_edition == 'current' and 'safrankolor' in text.lower():
         matches = list(_SAFRANKOLOR_WORD.finditer(text))
-        saffron = _current_saffron_renderings((m.group(1) for m in matches), local_rules)
-        normal_matches.extend(m for m in matches if m.group(1) in saffron)
+        compounds_found = _current_compound_renderings((m.group(1) for m in matches), local_rules)
+        normal_matches.extend(m for m in matches if m.group(1) in compounds_found)
+        normal_matches.sort(key=lambda match: match.start())
+    if (reviewed_local_decompositions and assignment_edition == 'current'
+            and (format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type)
+            and 'ikon' in text.lower()):
+        matches = list(_ICON_COMPOUND_WORD.finditer(text))
+        icons = _current_compound_renderings((m[1] for m in matches), local_rules, _ICON_COMPOUNDS)
+        compounds_found.update(icons)
+        normal_matches.extend(m for m in matches if m[1] in icons)
         normal_matches.sort(key=lambda match: match.start())
     # Do not pre-empt a longer explicit correction (including a legacy phrase
     # entry) by capturing a reviewed word inside its input span.
@@ -965,7 +1008,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         [match.group(1) for match in normal_matches], global_rules, reviewed_local_decompositions,
         forms=_NORMAL_WORD_FORMS,
     )
-    normal_renderings.update(saffron)
+    normal_renderings.update(compounds_found)
     normal_renderings.update(measured)
     normal_renderings.update(duck_fir)
     text, corrected = _capture_marker_spans(
