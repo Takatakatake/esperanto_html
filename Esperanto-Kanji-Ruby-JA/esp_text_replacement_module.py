@@ -747,12 +747,48 @@ def _tetra_bird_overrides(text, matches, global_rules):
 _METRIAJN = re.compile(r"(?<![\w@%'’])(metriajn|Metriajn|METRIAJN)(?![\w@%'’])")
 
 
-# A marked metr alone denotes the unit. When the complete measurement stem is
-# explicitly segmented, consult its existing ordinary rule for the spelling
-# of each atom (including the connecting vowel and the language's own gloss).
+# Exact segmentations only. The 129 reviewed inputs share 125 stems.
+# Never infer a measurement from the substring "metr": @metr@o, the unit
+# neŭton@metr@o and the deliberately ambiguous omo@metr@o keep their reading.
+_MEASUREMENT_SEGMENTS = """
+    @acid@i@metr@ @acid@o@metr@ @aer@o@metr@ @aks@io@metr@
+    @aktin@o@metr@ @alkohol@o@metr@ @alt@i@metr@ @alt@o@metr@
+    @anem@o@metr@ @are@o@metr@ @atm@o@metr@ @aŭd@o@metr@
+    @bar@o@metr@ @bat@o@metr@ @benzin@o@metr@ @bol@o@metr@
+    @buter@o@metr@ @cikl@o@metr@ @dens@o@metr@ @dielektrik@@metr@
+    @dinam@o@metr@ @doz@o@metr@ @du@@on@@dia@@metr@ @du@@on@@ombr@o@polar@i@metr@
+    @ekspon@o@metr@ @el@@radi@o@metr@ @elektr@o@dinam@o@metr@ @elektr@o@metr@
+    @estez@o@metr@ @flagr@o@fot@o@metr@ @flu@o@metr@ @fon@o@metr@
+    @fot@o@metr@ @frekvenc@o@metr@ @galvan@o@metr@ @gas@@metr@
+    @gas@o@metr@ @geo@@metr@ed @gir@o@metr@ @goni@o@metr@
+    @gravit@o@metr@ @hidr@o@metr@ @higr@o@metr@ @hips@o@metr@
+    @impuls@o@metr@ @interfer@o@metr@ @izol@@metr@ @kalkul@@metr@
+    @kilo@@metr@il @klin@o@metr@ @kolor@@metr@ @kolor@o@metr@
+    @krem@o@metr@ @kron@o@metr@ @kron@o@metr@ist @lakt@o@dens@o@metr@
+    @lens@o@metr@ @magnet@o@metr@ @makro@@metr@ @maksimum@@term@o@metr@
+    @man@o@metr@ @megom@@metr@ @nef@o@metr@ @od@o@metr@
+    @oftalm@o@metr@ @ole@o@metr@ @ond@o@metr@ @opt@o@metr@
+    @osmoz@@metr@ @osmoz@o@metr@ @ozon@o@metr@ @pir@@geo@@metr@
+    @pir@@heli@o@metr@ @pir@o@metr@ @plan@i@metr@ @pluv@@metr@
+    @pluv@o@metr@ @polar@i@metr@ @radi@o@goni@o@metr@ @radi@o@metr@
+    @rapid@o@metr@ @refrakt@o@metr@ @rivolu@@metr@ @ros@o@metr@
+    @sakar@o@metr@ @scintil@o@metr@ @sfer@o@metr@ @sfigm@o@man@o@metr@
+    @son@@metr@ @spektr@o@metr@ @spir@o@metr@ @strab@o@metr@
+    @taki@@metr@ @taksi@@metr@ @tele@@metr@ @tensi@@metr@
+    @tensi@o@metr@ @tip@o@metr@ @tord@o@metr@ @trem@o@metr@
+    @urin@o@metr@ @vaku@@metr@ @vapor@@metr@ @vari@o@metr@
+    @vat@@hor@o@metr@ @vat@@metr@ @vibr@o@metr@ @viskoz@o@metr@
+    @volumen@o@metr@ amper@metr@ ekono@metr@ik ergo@metr@
+    hodo@metr@ kalori@metr@ kateto@metr@ kulombo@metr@
+    kurvi@metr@ om@metr@ piezo@metr@ pikno@metr@
+    potencio@metr@ psikro@metr@ takeo@metr@ volt@metr@
+    volta@metr@
+""".split()
 _MARKED_MEASUREMENT = re.compile(
-    r"(?<![\w@])(@(?:geo|dia|peri|izo)@@metr@|@term@o@metr@|@metr@o@logi@)"
-    r"(?=(?:[oa]j?n?|en?)?(?![\w@]))", re.I
+    r"(?<![\w@])("
+    r"(?:@(?:geo|dia|peri|izo)@@metr@|@term@o@metr@|@metr@o@logi@)(?=(?:[oa]j?n?|en?)?(?![\w@]))"
+    r"|(?:" + "|".join(map(re.escape, _MEASUREMENT_SEGMENTS)) +
+    r")(?=(?:[oa]j?n?|en?|i|as|is|os|us|u)?(?![\w@])))", re.I
 )
 
 
@@ -760,14 +796,23 @@ def _measurement_spans(text, matches, global_rules):
     spans = {m.span() for m in matches}
     selected = []
     for m in _MARKED_MEASUREMENT.finditer(text):
-        # Keep percentage regions and email addresses under the marker parser.
+        # Every boundary must have survived the normal email and %...% parser.
+        # Unmarked connecting vowels and literal prefixes remain in the stem.
         parts = [x.span() for x in AT_PATTERN.finditer(text, *m.span())]
-        if len(parts) == 2 and all(part in spans for part in parts):
-            selected.append((m, parts, m[1].replace('@', '')))
+        stem = m[1].replace('@', '')
+        if parts and all(part in spans for part in parts):
+            selected.append((m, parts, stem))
     if not selected:
         return matches, {}
     stems = {stem for _, _, stem in selected}
-    ordinary = _finalized_global_renderings_for_exact_matches(stems, global_rules, stems)
+    # Use only an exact dictionary stem in the requested case. First rule
+    # wins, including user corrections. Unknown casing keeps local handling.
+    ordinary = {}
+    for rule in global_rules:
+        if rule[0] in stems:
+            ordinary.setdefault(rule[0], rule[1])
+            if len(ordinary) == len(stems):
+                break
     removed, combined, overrides = set(), [], {}
     for m, parts, stem in selected:
         if stem in ordinary:
