@@ -312,6 +312,8 @@ _VENADO_DUCK_FORMS = {
     for anchor, stem, endings in (
         ('venad', 'venad', ('o', 'on', 'oj', 'ojn')),
         ('anaso', 'anas', ('a', 'an', 'aj', 'ajn', 'e', 'en')),
+        # Derive adjectives and adverbs from ikono, not the unrelated ik/on.
+        ('ikono', 'ikon', ('a', 'an', 'aj', 'ajn', 'e', 'en')),
     )
     for ending in endings
     for case, form in enumerate((stem + ending, (stem + ending).capitalize(),
@@ -395,7 +397,7 @@ def _reviewed_word_renderings(payloads, global_rules, enabled=False, forms=_REVI
         for index, root in enumerate(_REVIEWED_WORD_STEMS.get(stem, (stem,))):
             key = case_root(root, case, index == 0)
             piece = atoms[key]
-            if root in {'ĉaro', 'ĉareto', 'anaso'}:
+            if root in {'ĉaro', 'ĉareto', 'anaso', 'ikono'}:
                 noun_ending = 'O' if case == 2 else 'o'
                 if not piece.endswith(noun_ending):
                     raise ValueError('Reviewed noun lacks its literal ending: ' + key)
@@ -792,10 +794,33 @@ _MARKED_MEASUREMENT = re.compile(
 )
 
 
+# Preserve the independent @efedrin@ root. Only an explicit boundary
+# between efedr and in, or an explicitly marked prefix alone, selects the
+# ordinary chemical entry. The free suffix @in@ keeps its separate sense.
+_MARKED_EPHEDRINE = re.compile(
+    r"(?<![\w@])((?:(?:@pseŭdo@|pseŭdo)?(?:@efedr@(?:@in@|in)|efedr@in@)|@pseŭdo@efedrin))"
+    r"(?=(?:[oa]j?n?|en?)?(?![\w@]))", re.I
+)
+_EPHEDRINE_ATOM_PREFIX = re.compile(
+    r"(?<![\w@])(pseŭdo)(?=@efedrin@(?:[oa]j?n?|en?)?(?![\w@]))", re.I
+)
+
+
+# These linked nouns retain the connecting vowel. Free @grafi@ and
+# @logi@ keep their existing interpretations outside the two exact splits.
+_MARKED_ICON = re.compile(
+    r"(?<![\w@])(@ikon@o@(?:grafi|logi)@)(?=(?:[oa]j?n?|en?)?(?![\w@]))", re.I
+)
+
+
 def _measurement_spans(text, matches, global_rules):
+    return _reviewed_stem_spans(text, matches, global_rules, _MARKED_MEASUREMENT)
+
+
+def _reviewed_stem_spans(text, matches, global_rules, pattern):
     spans = {m.span() for m in matches}
     selected = []
-    for m in _MARKED_MEASUREMENT.finditer(text):
+    for m in pattern.finditer(text):
         # Every boundary must have survived the normal email and %...% parser.
         # Unmarked connecting vowels and literal prefixes remain in the stem.
         parts = [x.span() for x in AT_PATTERN.finditer(text, *m.span())]
@@ -838,6 +863,11 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             text, list(PERCENT_PATTERN.finditer(text)),
             _marker_tokens(skip_tokens, '%', source, used), escape,
         )
+    ephedrine = (reviewed_local_decompositions and assignment_edition == "current"
+                 and "efedr" in text.lower() and "@" in text)
+    if ephedrine:
+        # A bare prefix beside the independent stem would split into pseŭd+o.
+        text = _EPHEDRINE_ATOM_PREFIX.sub(r"@\1@", text)
     matches = _at_enclosed_matches(text, [token for token, _ in skipped] if explicit_occurrences else ())
     compounds = (reviewed_local_decompositions and assignment_edition == 'current' and
                  ('anas' in text.lower() or 'egab' in text.lower() or '@eg@' in text.lower()))
@@ -857,6 +887,12 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     if matches and reviewed_local_decompositions and assignment_edition == "current" and "@metr@" in text.lower():
         matches, measurements = _measurement_spans(text, matches, global_rules)
         overrides.update(measurements)
+    if matches and ephedrine:
+        matches, chemical = _reviewed_stem_spans(text, matches, global_rules, _MARKED_EPHEDRINE)
+        overrides.update(chemical)
+    if matches and reviewed_local_decompositions and assignment_edition == "current" and "@ikon@" in text.lower():
+        matches, icons = _reviewed_stem_spans(text, matches, global_rules, _MARKED_ICON)
+        overrides.update(icons)
     payloads = [text[m.start(1):m.end(1)] for m in matches]
     if reviewed_local_decompositions and assignment_edition == 'current':
         exact_forms = _LOCALIZED_GLOBAL_EXACT_REVIEWED | _CURRENT_PECAJ_INFLECTIONS
@@ -892,7 +928,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.extend(_SOMATERI_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
     if reviewed_local_decompositions and assignment_edition == 'current' and (
-            'venado' in text.lower() or 'anas' in text.lower()):
+            'venado' in text.lower() or 'anas' in text.lower() or 'ikon' in text.lower()):
         normal_matches.extend(_VENADO_DUCK_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
     measured = {}
