@@ -573,6 +573,8 @@ def _reviewed_corpus_renderings(payloads, local_rules, global_rules, enabled=Fal
 _EXPLICIT_CANONICAL_ROOTS = frozenset({
     'aerosol', 'anas', 'antheli', 'centiar', 'geo', 'glosofaring', 'imperialism', 'imperialist',
     'litograf', 'piroz', 'riboz',
+    # The final i is part of the explicitly requested root.
+    'endoskopi', 'mikroskopi', 'telefoni', 'fotografi',
 })
 
 
@@ -664,6 +666,31 @@ _CURRENT_SACCHARIDE_GLOSSES = frozenset(
 
 
 _CURRENT_SUCROSE_GLOSSES = frozenset({"sakaroz", "Sakaroz", "SAKAROZ"})
+
+
+def _current_exam_renderings(payloads, global_rules):
+    """Reuse only the existing noun gloss, leaving the final o outside the marker."""
+    wanted = {stem for stem in payloads if stem.lower() in ("endoskopi", "mikroskopi")}
+    if not wanted:
+        return {}
+    nouns = {stem.lower() + "o" for stem in wanted}
+    result = {}
+    for source, rendered, _ in global_rules or ():
+        if not isinstance(source, str) or not isinstance(rendered, str):
+            continue
+        noun = source.strip(" ")
+        if noun not in nouns:
+            continue
+        root = noun[:-1]
+        ruby = rendered.strip(" ")
+        if ruby.startswith(f"<ruby>{root}<rt") and ruby.endswith("</ruby>o"):
+            for stem in wanted:
+                if stem.lower() == root:
+                    result[stem] = ruby[:-1].replace(f">{root}<", f">{stem}<", 1)
+            nouns.remove(noun)
+            if not nouns:
+                break
+    return result
 
 
 def _current_sugar_renderings(payloads, global_rules):
@@ -958,6 +985,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             reviewed.update(_current_trikromi_renderings(payloads, global_rules))
         if format_type == 'HTML格式_Ruby文字_大小调整':
             reviewed.update(_current_sugar_renderings(payloads, global_rules))
+            reviewed.update(_current_exam_renderings(payloads, global_rules))
 
     def render_local(payload):
         return _render_localized_payload(payload, local_rules, finalized, reviewed, escape)
