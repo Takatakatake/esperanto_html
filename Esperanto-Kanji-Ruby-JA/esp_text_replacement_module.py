@@ -356,10 +356,17 @@ _ICON_CAPITAL_X = re.compile(
     r"(?<![\w@%'’])(?:IKONAJX|@IKON@AJX|@IKON@@AJX@|@IKONAJX@|IKON@AJX@)"
     r"(?:[AO]J?N?|EN?)?(?![\w@%'’])"
 )
+# Accept upper-case X in the two reviewed names, including @root@o.
+# Do not normalize explicit subparts, quoted text or unrelated names.
+_POUCH_CAPITAL_X = re.compile(
+    r"(?<![\w@%'’])(?:@(HXIRONEKT|KAUXPOKS)@|(?:HXIRONEKT|KAUXPOKS))"
+    r"(?:[AO]J?N?|EN?)?(?![\w@%'’])"
+)
 # In @anthelion@ the final on is grammatical, not the fraction suffix.
 # Also leave @ant@@heli@ and @ik@on untouched.
 _REVIEWED_WHOLE_FORM = re.compile(
-    r"(?<![\w@%'’])@(antheli|antistrof|ikonart|ikonaĵ|ikonajx)([ao]j?n?|en?)@(?![\w@%'’])", re.I
+    r"(?<![\w@%'’])@(antheli|antistrof|ikonart|ikonaĵ|ikonajx|"
+    r"marsupial|koal|falanger|kironekt|ĥironekt|hxironekt|kaŭpoks|kauxpoks|paleozoik)([ao]j?n?|en?)@(?![\w@%'’])", re.I
 )
 _ICON_PART = re.compile(
     r"(?<![\w@%'’])(?:@(ikon)@(art)|(ikon)@(art|aĵ)@)(?=(?:[ao]j?n?|en?)?(?![\w@%'’]))", re.I
@@ -891,8 +898,11 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             _marker_tokens(skip_tokens, '%', source, used), escape,
         )
     if reviewed_local_decompositions and assignment_edition == "current":
-        if "@" in text and any(key in text.lower() for key in ("antheli", "antistrof", "ikon")):
+        if "@" in text:
             text = _REVIEWED_WHOLE_FORM.sub(r"@\1@\2", text)
+        if "HX" in text or "UX" in text:
+            text = _POUCH_CAPITAL_X.sub(
+                lambda m: m[0].replace("HX", "Ĥ").replace("UX", "Ŭ"), text)
         if "AJX" in text:
             text = _ICON_CAPITAL_X.sub(lambda m: m[0].replace("AJX", "AĴ"), text)
         if "@" in text and "ikon" in text.lower():
