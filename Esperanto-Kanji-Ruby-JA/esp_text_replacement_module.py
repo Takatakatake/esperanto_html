@@ -304,6 +304,12 @@ _SOMATERI_FORMS = {'somateriojn': ('somateri', 'ojn', 0),
                    'Somateriojn': ('somateri', 'ojn', 1),
                    'SOMATERIOJN': ('somateri', 'OJN', 2)}
 _SOMATERI_WORD = re.compile(r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])(somateriojn|Somateriojn|SOMATERIOJN)(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])")
+# The longer tifonojn rule must not split standalone antifonojn.
+# Use the ordinary anti/fon atom with its own gloss and a literal ending.
+_ANTIFON_FORMS = {'antifonojn': ('antifon', 'ojn', 0),
+                   'Antifonojn': ('antifon', 'ojn', 1),
+                   'ANTIFONOJN': ('antifon', 'OJN', 2)}
+_ANTIFON_WORD = re.compile(r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])(antifonojn|Antifonojn|ANTIFONOJN)(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])")
 # The ordinary venad atom represents ven + ad. Only explicit @venad@
 # requests the deer. The noun anaso supplies the duck stem and gloss;
 # do not capture bare anas, @an@as, or parts of longer words.
@@ -323,7 +329,7 @@ _VENADO_DUCK_WORD = re.compile(
     r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])(" + '|'.join(_VENADO_DUCK_FORMS) +
     r")(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])"
 )
-_NORMAL_WORD_FORMS = {**_REVIEWED_WORD_FORMS, **_PEC_ADJECTIVES, **_SOMATERI_FORMS,
+_NORMAL_WORD_FORMS = {**_REVIEWED_WORD_FORMS, **_PEC_ADJECTIVES, **_SOMATERI_FORMS, **_ANTIFON_FORMS,
                       **_VENADO_DUCK_FORMS}
 
 # In safrankolor, afrank and or can otherwise win before safran and kolor.
@@ -367,7 +373,8 @@ _POUCH_CAPITAL_X = re.compile(
 _REVIEWED_WHOLE_FORM = re.compile(
     r"(?<![\w@%'’])@(antheli|antistrof|ikonart|ikonaĵ|ikonajx|"
     r"marsupial|koal|falanger|kironekt|ĥironekt|hxironekt|kaŭpoks|kauxpoks|paleozoik|"
-    r"anticiklon|antipati|cefalaspid|cefalaspidomorf|piral|rafi|topinambur)([ao]j?n?|en?)@(?![\w@%'’])", re.I
+    r"anticiklon|antipati|cefalaspid|cefalaspidomorf|piral|rafi|topinambur|"
+    r"antifon|leptinotars|dendrolag|biologi|geografi|psikologi|zoologi|ekologi)([ao]j?n?|en?)@(?![\w@%'’])", re.I
 )
 _ICON_PART = re.compile(
     r"(?<![\w@%'’])(?:@(ikon)@(art)|(ikon)@(art|aĵ)@)(?=(?:[ao]j?n?|en?)?(?![\w@%'’]))", re.I
@@ -1042,6 +1049,9 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.sort(key=lambda match: match.start())
     if reviewed_local_decompositions and assignment_edition == 'current' and 'somateriojn' in text.lower():
         normal_matches.extend(_SOMATERI_WORD.finditer(text))
+        normal_matches.sort(key=lambda match: match.start())
+    if reviewed_local_decompositions and assignment_edition == 'current' and 'antifonojn' in text.lower():
+        normal_matches.extend(_ANTIFON_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
     if reviewed_local_decompositions and assignment_edition == 'current' and (
             'venado' in text.lower() or 'anas' in text.lower() or 'ikon' in text.lower()):
