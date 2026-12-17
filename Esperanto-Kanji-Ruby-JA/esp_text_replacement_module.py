@@ -378,7 +378,7 @@ _ICON_CAPITAL_X = re.compile(
 # Accept upper-case X in the reviewed names, including @root@o.
 # Do not normalize explicit subparts, quoted text or unrelated names.
 _POUCH_CAPITAL_X = re.compile(
-    r"(?<![\w@%'’])(?:@(HXIRONEKT|KAUXPOKS|BRAHXIN|EUXFONI)@|(?:HXIRONEKT|KAUXPOKS|BRAHXIN|EUXFONI))"
+    r"(?<![\w@%'’])(?:@(HXIRONEKT|KAUXPOKS|BRAHXIN|EUXFONI|NAUXTIK)@|(?:HXIRONEKT|KAUXPOKS|BRAHXIN|EUXFONI|NAUXTIK))"
     r"(?:[AO]J?N?|EN?)?(?![\w@%'’])"
 )
 # In @anthelion@ the final on is grammatical, not the fraction suffix.
@@ -389,7 +389,7 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"anticiklon|antipati|cefalaspid|cefalaspidomorf|piral|rafi|topinambur|"
     r"antifon|leptinotars|dendrolag|biologi|geografi|psikologi|zoologi|ekologi|"
     r"alcelaf|boselaf|tragelaf|brakin|braĥin|brahxin|melo|dietik|metil|hipokastan|"
-    r"asistoli|eŭfoni|euxfoni)([ao]j?n?|en?)@(?![\w@%'’])", re.I
+    r"asistoli|eŭfoni|euxfoni|indikator|naŭtik|nauxtik)([ao]j?n?|en?)@(?![\w@%'’])", re.I
 )
 # Plain 甲基 and 马栗 recover as kiras+baz and hipokaŝtan. Reuse the
 # independent readings only for the two complete current-edition nouns.
