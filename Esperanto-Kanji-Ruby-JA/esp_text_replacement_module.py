@@ -1018,6 +1018,10 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     payloads = [text[m.start(1):m.end(1)] for m in matches]
     if reviewed_local_decompositions and assignment_edition == 'current':
         exact_forms = _LOCALIZED_GLOBAL_EXACT_REVIEWED | _CURRENT_PECAJ_INFLECTIONS
+        if format_type == 'HTML格式_Ruby文字_大小调整':
+            # Reuse the selected language's ordinary anti/fon and ekologi glosses.
+            # The local fallback would read an + tifon or ek + ologi instead.
+            exact_forms |= {'antifon', 'Antifon', 'ANTIFON', 'ekologi', 'Ekologi', 'EKOLOGI'}
     else:
         exact_forms = _LOCALIZED_GLOBAL_EXACT_REVIEWED
     finalized = _finalized_global_renderings_for_exact_matches(payloads, global_rules, exact_forms)
