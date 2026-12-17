@@ -389,7 +389,8 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"anticiklon|antipati|cefalaspid|cefalaspidomorf|piral|rafi|topinambur|"
     r"antifon|leptinotars|dendrolag|biologi|geografi|psikologi|zoologi|ekologi|"
     r"alcelaf|boselaf|tragelaf|brakin|braĥin|brahxin|melo|dietik|metil|hipokastan|"
-    r"asistoli|eŭfoni|euxfoni|indikator|naŭtik|nauxtik)([ao]j?n?|en?)@(?![\w@%'’])", re.I
+    r"asistoli|eŭfoni|euxfoni|indikator|naŭtik|nauxtik|"
+    r"lolig|telekopi|ip|kantarid|proton|elektron|foton|taban|perdrik|frankolin|tetraon)([ao]j?n?|en?)@(?![\w@%'’])", re.I
 )
 # Plain 甲基 and 马栗 recover as kiras+baz and hipokaŝtan. Reuse the
 # independent readings only for the two complete current-edition nouns.
