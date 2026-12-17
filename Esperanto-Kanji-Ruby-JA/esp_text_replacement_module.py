@@ -329,8 +329,21 @@ _VENADO_DUCK_WORD = re.compile(
     r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])(" + '|'.join(_VENADO_DUCK_FORMS) +
     r")(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])"
 )
+# Ordinary nouns decompose as a + sistol + i and eŭ + fon + i.
+# Reuse the existing -io entries for inflections that otherwise miss a
+# syllable or use the unrelated foni rule. Explicit @stem@ keeps i in the root.
+_I_STEM_FORMS = {
+    form: (root + 'o', ending, case)
+    for root in ('asistoli', 'eŭfoni')
+    for ending in ('o', 'on', 'oj', 'ojn', 'a', 'an', 'aj', 'ajn', 'e', 'en')
+    for case, form in enumerate((root + ending, (root + ending).capitalize(),
+                                 (root + ending).upper()))
+}
+_I_STEM_WORD = re.compile(
+    r"(?<![\w@%'’])(" + '|'.join(_I_STEM_FORMS) + r")(?![\w@%'’])"
+)
 _NORMAL_WORD_FORMS = {**_REVIEWED_WORD_FORMS, **_PEC_ADJECTIVES, **_SOMATERI_FORMS, **_ANTIFON_FORMS,
-                      **_VENADO_DUCK_FORMS}
+                      **_VENADO_DUCK_FORMS, **_I_STEM_FORMS}
 
 # In safrankolor, afrank and or can otherwise win before safran and kolor.
 # Longer ordinary endings already resolve correctly and keep their normal
@@ -365,7 +378,7 @@ _ICON_CAPITAL_X = re.compile(
 # Accept upper-case X in the reviewed names, including @root@o.
 # Do not normalize explicit subparts, quoted text or unrelated names.
 _POUCH_CAPITAL_X = re.compile(
-    r"(?<![\w@%'’])(?:@(HXIRONEKT|KAUXPOKS|BRAHXIN)@|(?:HXIRONEKT|KAUXPOKS|BRAHXIN))"
+    r"(?<![\w@%'’])(?:@(HXIRONEKT|KAUXPOKS|BRAHXIN|EUXFONI)@|(?:HXIRONEKT|KAUXPOKS|BRAHXIN|EUXFONI))"
     r"(?:[AO]J?N?|EN?)?(?![\w@%'’])"
 )
 # In @anthelion@ the final on is grammatical, not the fraction suffix.
@@ -375,7 +388,8 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"marsupial|koal|falanger|kironekt|ĥironekt|hxironekt|kaŭpoks|kauxpoks|paleozoik|"
     r"anticiklon|antipati|cefalaspid|cefalaspidomorf|piral|rafi|topinambur|"
     r"antifon|leptinotars|dendrolag|biologi|geografi|psikologi|zoologi|ekologi|"
-    r"alcelaf|boselaf|tragelaf|brakin|braĥin|brahxin|melo|dietik|metil|hipokastan)([ao]j?n?|en?)@(?![\w@%'’])", re.I
+    r"alcelaf|boselaf|tragelaf|brakin|braĥin|brahxin|melo|dietik|metil|hipokastan|"
+    r"asistoli|eŭfoni|euxfoni)([ao]j?n?|en?)@(?![\w@%'’])", re.I
 )
 # Plain 甲基 and 马栗 recover as kiras+baz and hipokaŝtan. Reuse the
 # independent readings only for the two complete current-edition nouns.
@@ -453,7 +467,7 @@ def _reviewed_word_renderings(payloads, global_rules, enabled=False, forms=_REVI
         for index, root in enumerate(_REVIEWED_WORD_STEMS.get(stem, (stem,))):
             key = case_root(root, case, index == 0)
             piece = atoms[key]
-            if root in {'ĉaro', 'ĉareto', 'anaso', 'ikono'}:
+            if root in {'ĉaro', 'ĉareto', 'anaso', 'ikono', 'asistolio', 'eŭfonio'}:
                 noun_ending = 'O' if case == 2 else 'o'
                 if not piece.endswith(noun_ending):
                     raise ValueError('Reviewed noun lacks its literal ending: ' + key)
@@ -596,14 +610,14 @@ _EXPLICIT_CANONICAL_ROOTS = frozenset({
     'aerosol', 'anas', 'antheli', 'centiar', 'geo', 'glosofaring', 'imperialism', 'imperialist',
     'litograf', 'piroz', 'riboz',
     # The final i is part of the explicitly requested root.
-    'endoskopi', 'mikroskopi', 'telefoni', 'fotografi',
+    'endoskopi', 'mikroskopi', 'telefoni', 'fotografi', 'asistoli', 'eŭfoni',
 })
 
 
 # These are reviewed nouns only when followed by an explicit noun ending.
 # Leave bare markers, prefixes, compounds and other uses of the same token alone.
 _MARKED_NOUN_ROOTS = frozenset("""
-aden alo aloj anon anten antus anus biplan bute buton cianorit di eci eman emu era eŭfoni
+aden alo aloj anon anten antus anus biplan bute buton cianorit di eci eman emu era
 franj gej glicerid gram ide idus ile indigozid kromiat leŭkoz meningokok met meten
 metencefal milion morfi naftil nan nukleozid okt opi opon otus ozid ozon panj pent
 reformator ren rutozid salikilat salikozid sapozid sinartr sinost tetr trop uln varan
@@ -633,9 +647,6 @@ def _marked_noun_overrides(text, matches, format_type):
     result = {}
     for pos, word in targets.items():
         label = labels[word.lower()]
-        # The bare label also reads as eŭfon. Keep the word list's final i.
-        if word.lower() == 'eŭfoni':
-            label += word[-1]
         result[pos] = label if pure else output_format(word, label, format_type, widths)
     return result
 
@@ -1074,6 +1085,11 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     if reviewed_local_decompositions and assignment_edition == 'current' and (
             'venado' in text.lower() or 'anas' in text.lower() or 'ikon' in text.lower()):
         normal_matches.extend(_VENADO_DUCK_WORD.finditer(text))
+        normal_matches.sort(key=lambda match: match.start())
+    if (reviewed_local_decompositions and assignment_edition == 'current'
+            and (format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type)
+            and ('asistoli' in text.lower() or 'eŭfoni' in text.lower())):
+        normal_matches.extend(_I_STEM_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
     measured = {}
     if reviewed_local_decompositions and assignment_edition == 'current' and 'metriajn' in text.lower():
