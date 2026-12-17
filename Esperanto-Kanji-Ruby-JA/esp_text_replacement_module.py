@@ -362,10 +362,10 @@ _ICON_CAPITAL_X = re.compile(
     r"(?<![\w@%'’])(?:IKONAJX|@IKON@AJX|@IKON@@AJX@|@IKONAJX@|IKON@AJX@)"
     r"(?:[AO]J?N?|EN?)?(?![\w@%'’])"
 )
-# Accept upper-case X in the two reviewed names, including @root@o.
+# Accept upper-case X in the reviewed names, including @root@o.
 # Do not normalize explicit subparts, quoted text or unrelated names.
 _POUCH_CAPITAL_X = re.compile(
-    r"(?<![\w@%'’])(?:@(HXIRONEKT|KAUXPOKS)@|(?:HXIRONEKT|KAUXPOKS))"
+    r"(?<![\w@%'’])(?:@(HXIRONEKT|KAUXPOKS|BRAHXIN)@|(?:HXIRONEKT|KAUXPOKS|BRAHXIN))"
     r"(?:[AO]J?N?|EN?)?(?![\w@%'’])"
 )
 # In @anthelion@ the final on is grammatical, not the fraction suffix.
@@ -374,7 +374,21 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"(?<![\w@%'’])@(antheli|antistrof|ikonart|ikonaĵ|ikonajx|"
     r"marsupial|koal|falanger|kironekt|ĥironekt|hxironekt|kaŭpoks|kauxpoks|paleozoik|"
     r"anticiklon|antipati|cefalaspid|cefalaspidomorf|piral|rafi|topinambur|"
-    r"antifon|leptinotars|dendrolag|biologi|geografi|psikologi|zoologi|ekologi)([ao]j?n?|en?)@(?![\w@%'’])", re.I
+    r"antifon|leptinotars|dendrolag|biologi|geografi|psikologi|zoologi|ekologi|"
+    r"alcelaf|boselaf|tragelaf|brakin|braĥin|brahxin|melo|dietik|metil|hipokastan)([ao]j?n?|en?)@(?![\w@%'’])", re.I
+)
+# Plain 甲基 and 马栗 recover as kiras+baz and hipokaŝtan. Reuse the
+# independent readings only for the two complete current-edition nouns.
+# Explicit splits, inflected compounds and annotations follow their own rules.
+_DISTINCT_NOUN_FORMS = {
+    form: (form[:len(root)], form[len(root):])
+    for root in ('metil', 'hipokastan')
+    for ending in ('o', 'on', 'oj', 'ojn')
+    for word in (root + ending,)
+    for form in (word, word.capitalize(), word.upper())
+}
+_DISTINCT_NOUN_WORD = re.compile(
+    r"(?<![\w@%'’])(" + '|'.join(_DISTINCT_NOUN_FORMS) + r")(?![\w@%'’])"
 )
 _ICON_PART = re.compile(
     r"(?<![\w@%'’])(?:@(ikon)@(art)|(ikon)@(art|aĵ)@)(?=(?:[ao]j?n?|en?)?(?![\w@%'’]))", re.I
@@ -1089,6 +1103,18 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         compounds_found.update(icons)
         normal_matches.extend(m for m in matches if m[1] in icons)
         normal_matches.sort(key=lambda match: match.start())
+    if (reviewed_local_decompositions and assignment_edition == 'current'
+            and (format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type)
+            and ('metilo' in text.lower() or 'hipokastano' in text.lower())):
+        matches = list(_DISTINCT_NOUN_WORD.finditer(text))
+        nouns = {m[1]: _DISTINCT_NOUN_FORMS[m[1]] for m in matches}
+        if nouns:
+            needed = {stem for stem, _ in nouns.values()}
+            atoms = {k: v for k, v, _ in local_rules if k in needed}
+            compounds_found.update({word: atoms[stem] + suffix
+                                    for word, (stem, suffix) in nouns.items() if stem in atoms})
+            normal_matches.extend(m for m in matches if m[1] in compounds_found)
+            normal_matches.sort(key=lambda match: match.start())
     # Do not pre-empt a longer explicit correction (including a legacy phrase
     # entry) by capturing a reviewed word inside its input span.
     if normal_matches:
