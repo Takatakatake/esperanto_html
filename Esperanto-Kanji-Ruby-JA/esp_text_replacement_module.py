@@ -366,7 +366,8 @@ _POUCH_CAPITAL_X = re.compile(
 # Also leave @ant@@heli@ and @ik@on untouched.
 _REVIEWED_WHOLE_FORM = re.compile(
     r"(?<![\w@%'’])@(antheli|antistrof|ikonart|ikonaĵ|ikonajx|"
-    r"marsupial|koal|falanger|kironekt|ĥironekt|hxironekt|kaŭpoks|kauxpoks|paleozoik)([ao]j?n?|en?)@(?![\w@%'’])", re.I
+    r"marsupial|koal|falanger|kironekt|ĥironekt|hxironekt|kaŭpoks|kauxpoks|paleozoik|"
+    r"anticiklon|antipati|cefalaspid|cefalaspidomorf|piral|rafi|topinambur)([ao]j?n?|en?)@(?![\w@%'’])", re.I
 )
 _ICON_PART = re.compile(
     r"(?<![\w@%'’])(?:@(ikon)@(art)|(ikon)@(art|aĵ)@)(?=(?:[ao]j?n?|en?)?(?![\w@%'’]))", re.I
@@ -578,11 +579,51 @@ _EXPLICIT_CANONICAL_ROOTS = frozenset({
 })
 
 
-def _explicit_canonical_assignment_data():
+# These are reviewed nouns only when followed by an explicit noun ending.
+# Leave bare markers, prefixes, compounds and other uses of the same token alone.
+_MARKED_NOUN_ROOTS = frozenset("""
+aden alo aloj anon anten antus anus biplan bute buton cianorit di eci eman emu era eŭfoni
+franj gej glicerid gram ide idus ile indigozid kromiat leŭkoz meningokok met meten
+metencefal milion morfi naftil nan nukleozid okt opi opon otus ozid ozon panj pent
+reformator ren rutozid salikilat salikozid sapozid sinartr sinost tetr trop uln varan
+vulkaniz
+""".split())
+_MARKED_NOUN_END = re.compile(r"ojn?(?![\w@%'’])|on?(?![\w@%'’])", re.I)
+
+
+def _marked_noun_overrides(text, matches, format_type):
+    pure = format_type == '替换后文字列のみ(仅)保留(简单替换)'
+    if not pure and '汉字替换' not in format_type:
+        return {}
+    targets = {}
+    for match in matches:
+        word = match.group(1)
+        if word.lower() not in _MARKED_NOUN_ROOTS:
+            continue
+        if match.start() and re.match(r"[\w@%'’]", text[match.start()-1]):
+            continue
+        if _MARKED_NOUN_END.match(text, match.end()):
+            targets[match.start()] = word
+    if not targets:
+        return {}
+    labels, widths = _explicit_canonical_assignment_data(_MARKED_NOUN_ROOTS)
+    if not pure:
+        from esp_replacement_json_make_module import output_format
+    result = {}
+    for pos, word in targets.items():
+        label = labels[word.lower()]
+        # The bare label also reads as eŭfon. Keep the word list's final i.
+        if word.lower() == 'eŭfoni':
+            label += word[-1]
+        result[pos] = label if pure else output_format(word, label, format_type, widths)
+    return result
+
+
+def _explicit_canonical_assignment_data(roots=_EXPLICIT_CANONICAL_ROOTS):
     data = Path(__file__).resolve().parent / 'app_data'
     with (data / '世界语词根-汉字对应列表_参照2新割当_7791.csv').open(encoding='utf-8-sig', newline='') as source:
-        labels = {root: label for root, label in csv.reader(source) if root in _EXPLICIT_CANONICAL_ROOTS}
-    if labels.keys() != _EXPLICIT_CANONICAL_ROOTS:
+        labels = {root: label for root, label in csv.reader(source) if root in roots}
+    if labels.keys() != roots:
         raise ValueError('Incomplete assignments for explicitly marked independent roots')
     widths = json.loads((data / 'char_widths.json').read_bytes())
     return labels, widths
@@ -965,6 +1006,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     if matches and reviewed_local_decompositions and assignment_edition == "current" and "@ikon@" in text.lower():
         matches, icons = _reviewed_stem_spans(text, matches, global_rules, _MARKED_ICON)
         overrides.update(icons)
+    if matches and reviewed_local_decompositions and assignment_edition == "current":
+        overrides.update(_marked_noun_overrides(text, matches, format_type))
     payloads = [text[m.start(1):m.end(1)] for m in matches]
     if reviewed_local_decompositions and assignment_edition == 'current':
         exact_forms = _LOCALIZED_GLOBAL_EXACT_REVIEWED | _CURRENT_PECAJ_INFLECTIONS
