@@ -390,7 +390,8 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"antifon|leptinotars|dendrolag|biologi|geografi|psikologi|zoologi|ekologi|"
     r"alcelaf|boselaf|tragelaf|brakin|braĥin|brahxin|melo|dietik|metil|hipokastan|"
     r"asistoli|eŭfoni|euxfoni|indikator|naŭtik|nauxtik|"
-    r"lolig|telekopi|ip|kantarid|proton|elektron|foton|taban|perdrik|frankolin|tetraon)([ao]j?n?|en?)@(?![\w@%'’])", re.I
+    r"lolig|telekopi|ip|kantarid|proton|elektron|foton|taban|perdrik|frankolin|tetraon|"
+    r"alektor|sekvoj|pirul|neofron|pinikol|monoplan|biplan|deltoid)([ao]j?n?|en?)@(?![\w@%'’])", re.I
 )
 # Plain 甲基 and 马栗 recover as kiras+baz and hipokaŝtan. Reuse the
 # independent readings only for the two complete current-edition nouns.
@@ -608,7 +609,7 @@ def _reviewed_corpus_renderings(payloads, local_rules, global_rules, enabled=Fal
 # ordinary text. Only a complete @root@ in the bundled current kanji modes
 # requests the independent root from the manual assignment table.
 _EXPLICIT_CANONICAL_ROOTS = frozenset({
-    'aerosol', 'anas', 'antheli', 'centiar', 'geo', 'glosofaring', 'imperialism', 'imperialist',
+    'aerosol', 'anas', 'antheli', 'biplan', 'centiar', 'geo', 'glosofaring', 'imperialism', 'imperialist',
     'litograf', 'piroz', 'riboz',
     # The final i is part of the explicitly requested root.
     'endoskopi', 'mikroskopi', 'telefoni', 'fotografi', 'asistoli', 'eŭfoni',
