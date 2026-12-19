@@ -678,8 +678,8 @@ def _reviewed_atom_overrides(text, matches, format_type):
 _MARKED_GLOSSES = {'dimetoksi': 'ジメトキシ', 'urgener': '泌尿生殖の', 'ombropolarimetr': '偏光計の構成部（duon-で半影偏光計）'}
 
 
-# These are reviewed nouns only when followed by an explicit noun ending.
-# Leave bare markers, prefixes, compounds and other uses of the same token alone.
+# A noun ending supplies context for homographs. Only the reviewed subset
+# below also has an unambiguous standalone root reading.
 _MARKED_NOUN_ROOTS = frozenset("""
 aden alo aloj anon anten antus anus biplan bute buton cianorit di eci eman emu era
 franj gej glicerid gram ide idus ile indigozid kromiat leŭkoz meningokok met meten
@@ -690,21 +690,45 @@ vulkaniz
 _MARKED_NOUN_END = re.compile(r"ojn?(?![\w@%'’])|on?(?![\w@%'’])", re.I)
 
 
+_ISOLATED_ROOTS = frozenset("""
+cianorit franj gej glicerid indigozid kromiat leŭkoz meningokok meten metencefal
+naftil nan nukleozid ozid panj reformator rutozid salikilat salikozid sapozid
+sinartr sinost uln vulkaniz
+""".split())
+_ISOLATED_GLOSSES = {
+    'kromiat': 'クロム酸塩',
+    'vulkaniz': '加硫する',
+    'nan': '小人・矮性',
+    'sapozid': 'サポニン',
+}
+_JOINED_ROOT = re.compile(r"[\w@%'\u2019\u0300-\u036f\u2010\u2011-]")
+
+
 def _marked_noun_overrides(text, matches, format_type):
     pure = format_type == '替换后文字列のみ(仅)保留(简单替换)'
-    if not pure and '汉字替换' not in format_type:
+    gloss = format_type == 'HTML格式_Ruby文字_大小调整'
+    if not (pure or gloss or '汉字替换' in format_type):
         return {}
     targets = {}
     for match in matches:
         word = match.group(1)
-        if word.lower() not in _MARKED_NOUN_ROOTS:
+        stem = word.lower()
+        if stem not in _MARKED_NOUN_ROOTS:
             continue
-        if match.start() and re.match(r"[\w@%'’]", text[match.start()-1]):
+        left = text[match.start()-1:match.start()] if match.start() else ''
+        if re.match(r"[\w@%'’]", left):
             continue
         if _MARKED_NOUN_END.match(text, match.end()):
+            if not gloss or stem in _ISOLATED_GLOSSES:
+                targets[match.start()] = word
+        elif (stem in _ISOLATED_ROOTS and not _JOINED_ROOT.match(left)
+              and not _JOINED_ROOT.match(text, match.end())):
             targets[match.start()] = word
     if not targets:
         return {}
+    if gloss:
+        return {pos: _medical_ruby(word, _ISOLATED_GLOSSES[word.lower()])
+                for pos, word in targets.items() if word.lower() in _ISOLATED_GLOSSES}
     labels, widths = _explicit_canonical_assignment_data(_MARKED_NOUN_ROOTS)
     if not pure:
         from esp_replacement_json_make_module import output_format
