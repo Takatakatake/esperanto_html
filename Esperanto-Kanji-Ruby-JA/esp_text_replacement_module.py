@@ -392,6 +392,7 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"asistoli|eŭfoni|euxfoni|indikator|naŭtik|nauxtik|"
     r"lolig|telekopi|ip|kantarid|proton|elektron|foton|taban|perdrik|frankolin|tetraon|"
     r"alektor|sekvoj|pirul|neofron|pinikol|monoplan|biplan|deltoid|"
+    r"digitari|cinozur|holk|lige|alopekur|mirmekofag|haliker|haliĥer|halihxer|kiti|antibiotik|"
     r"karduel|serin|elani|aeroplan|hidroplan|hidroaeroplan)([ao]j?n?|en?)@(?![\w@%'’])", re.I
 )
 # Plain 甲基 and 马栗 recover as kiras+baz and hipokaŝtan. Reuse the
@@ -1050,6 +1051,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             # Reuse the selected language's ordinary anti/fon and ekologi glosses.
             # The local fallback would read an + tifon or ek + ologi instead.
             exact_forms |= {'antifon', 'Antifon', 'ANTIFON', 'ekologi', 'Ekologi', 'EKOLOGI'}
+            # @antibiotik@ requires the whole-word gloss, not an + tibi + o + tik.
+            exact_forms |= {'antibiotik', 'Antibiotik', 'ANTIBIOTIK'}
             # Reuse the language-specific water and wing glosses for complete
             # seaplane stems. Explicit @hidr@ and @plan@ retain their own senses.
             exact_forms |= {'hidroplan', 'Hidroplan', 'HIDROPLAN',
