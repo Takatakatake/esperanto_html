@@ -397,7 +397,8 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"antipartikl|antipod|antiproton|antiseps|antitez|antitoksin|"
     r"air|amofil|andropogon|antoksant|bromus|cinodont|daktilis|egilop|elitrigi|"
     r"falar|falarid|festuk|fle|hordelim|kalamagrostid|loli|miskant|misĥant|mishxant|"
-    r"anaerobi|arkiteŭt|arkiteuxt|meteorism|kokotraŭst|kokotrauxst|gip|brunfelsi|cestr|kuret|manometr|"
+    r"bonvol|kakofoni|ŝtern|sxtern|cirkaet|cirku|"
+    r"aerobi|anaerobi|arkiteŭt|arkiteuxt|meteorism|kokotraŭst|kokotrauxst|gip|brunfelsi|cestr|kuret|manometr|"
     r"molini|sesleri|ze|zein|fonon|mezon|neŭtron|neuxtron|nukleon|idiotism|krek|"
     r"karduel|serin|elani|aeroplan|hidroplan|hidroaeroplan)([ao]j?n?|en?)@(?![\w@%'’])", re.I
 )
@@ -754,7 +755,8 @@ _CURRENT_SUCROSE_GLOSSES = frozenset({"sakaroz", "Sakaroz", "SAKAROZ"})
 # Restrict these medical readings to complete terms in the current edition.
 # Explicit @meteor@@ism@ stays separate, with its original dictionary glosses.
 _MEDICAL_WORD = re.compile(r"(?<!\w)(meteorism(?:[ao]j?n?|en?)?)(?!\w)", re.I)
-_MEDICAL_STEMS = {"meteorism": "鼓腸症", "anaerobi": "嫌気性"}
+_ANAEROBIC_WORD = re.compile(r"(?<![\w@%'’])(anaerobi(?:[ao]j?n?|en?)?)(?![\w@%'’])", re.I)
+_MEDICAL_STEMS = {"meteorism": "鼓腸症", "anaerobi": "嫌気性", "aerobi": "好気性"}
 
 
 def _medical_ruby(stem, gloss):
@@ -934,7 +936,7 @@ def _tetra_bird_overrides(text, matches, global_rules):
             for pos, (word, trim) in targets.items() if word in values}
 
 
-# For anaerobiajn and anaerobiojn, keep the a/n/aer/o/bi split ahead of aerobi.
+# Keep the complete anaerobi reading ahead of the longer aerobia rule.
 # In metriajn the longer triajn rule can take the final six letters.
 _REVIEWED_THREE_LETTER_ENDINGS = re.compile(
     r"(?<![\w@%'’])(metriajn|Metriajn|METRIAJN|"
@@ -1168,7 +1170,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     reviewed_endings = {}
     if (reviewed_local_decompositions and assignment_edition == 'current'
             and ('metriajn' in text.lower() or 'anaerobi' in text.lower())):
-        forms = list(_REVIEWED_THREE_LETTER_ENDINGS.finditer(text))
+        forms = [m for m in _REVIEWED_THREE_LETTER_ENDINGS.finditer(text)
+                 if format_type != 'HTML格式_Ruby文字_大小调整' or not m[1].lower().startswith('anaerobi')]
         stems = {m[1][:-3] for m in forms}
         anchors = _finalized_global_renderings_for_exact_matches(stems, global_rules, stems)
         reviewed_endings = {m[1]: anchors[m[1][:-3]] + m[1][-3:] for m in forms if m[1][:-3] in anchors}
@@ -1210,6 +1213,13 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             and format_type == 'HTML格式_Ruby文字_大小调整' and 'meteorism' in text.lower()):
         terms = list(_MEDICAL_WORD.finditer(text))
         compounds_found.update({match[1]: _meteorism_ruby(match[1]) for match in terms})
+        normal_matches.extend(terms)
+        normal_matches.sort(key=lambda match: match.start())
+    if (reviewed_local_decompositions and assignment_edition == 'current'
+            and format_type == 'HTML格式_Ruby文字_大小调整' and 'anaerobi' in text.lower()):
+        terms = list(_ANAEROBIC_WORD.finditer(text))
+        compounds_found.update({m[1]: _medical_ruby(m[1][:8], _MEDICAL_STEMS['anaerobi']) + m[1][8:]
+                                for m in terms})
         normal_matches.extend(terms)
         normal_matches.sort(key=lambda match: match.start())
     # Do not pre-empt a longer explicit correction (including a legacy phrase
