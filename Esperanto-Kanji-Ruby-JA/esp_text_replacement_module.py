@@ -378,7 +378,7 @@ _ICON_CAPITAL_X = re.compile(
 # Accept upper-case X in the reviewed names, including @root@o.
 # Do not normalize explicit subparts, quoted text or unrelated names.
 _POUCH_CAPITAL_X = re.compile(
-    r"(?<![\w@%'’])(?:@(HXIRONEKT|KAUXPOKS|BRAHXIN|EUXFONI|NAUXTIK|MISHXANT|NEUXTRON)@|(?:HXIRONEKT|KAUXPOKS|BRAHXIN|EUXFONI|NAUXTIK|MISHXANT|NEUXTRON))"
+    r"(?<![\w@%'’])(?:@(HXIRONEKT|IKNEUXMON|KAUXPOKS|BRAHXIN|EUXFONI|NAUXTIK|MISHXANT|NEUXTRON)@|(?:HXIRONEKT|IKNEUXMON|KAUXPOKS|BRAHXIN|EUXFONI|NAUXTIK|MISHXANT|NEUXTRON))"
     r"(?:[AO]J?N?|EN?)?(?![\w@%'’])"
 )
 # In @anthelion@ the final on is grammatical, not the fraction suffix.
@@ -402,6 +402,7 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"molini|sesleri|ze|zein|fonon|mezon|neŭtron|neuxtron|nukleon|idiotism|krek|"
     r"aci|grafi|logi|reo|tujon|aneuxploid|mezosauxr|pterosauxr|"
     r"akvedukt|aneŭploid|bikonkav|bikonveks|briozo|butilhidroksi|dietil|"
+    r"ikneŭmon|ikneuxmon|granulom|angiom|"
     r"dimetoksi|dron|ekinozo|karafic|karafit|klavikord|metan|"
     r"mezosaŭr|mezozo|neornit|nukleosom|oestrogen|ombropolarimetr|pterosaŭr|"
     r"sporozo|urgener|"
@@ -1119,6 +1120,45 @@ def _reviewed_stem_spans(text, matches, global_rules, pattern):
                   key=lambda m: m.start()), overrides
 
 
+# Only explicit splits found in the reviewed learner entries request
+# carbon-chain senses. Do not conflate @metan@o with @met@ano or @et@a
+# with @et@ano. Reuse the ordinary dictionary, including its glosses.
+_CHEMICAL_BOUNDARY = re.compile(
+    r"(?<![\w@%’'-])(?:"
+    r"@met@(?:an(?:al|bakteri|ol)?|il(?:alkohol|amin|glikol|hidrarg|klorid|viol)|oksil?)|"
+    r"@et@(?:an(?:al|ol|olat)?|en|il(?:ism)?|in|oksi)|"
+    r"@prop@(?:an(?:al|gas)?|en(?:al|aldehid|at)?|il)|@heks@an|"
+    r"diazo@met@an|di@met@oksifenol|2,2,4-tri@met@ilpentan|"
+    r"1,2-@et@andiol|poli@et@en|di@et@ilmorfin|ciklo@heks@anon|"
+    r"2-@prop@(?:enil|anol)|1,2-@prop@andiol|izo@prop@(?:il(?:benzen)?|ol)"
+    r")(?:[oa]j?n?|en?)(?![\w@%’'-])", re.I
+)
+# @met@ilo explicitly requests a split. Normal metilo and @metil@o
+# continue to use the independent methyl root.
+_SPLIT_METHYL = re.compile(r"(?<![\w@%’'-])(@met@il)(?=[oa]j?n?(?![\w@%’'-]))", re.I)
+_PROP_PREFIX = re.compile(r"(?<![\w@%’'-])(@prop@)(?![\w@%’])", re.I)
+
+
+# Three alkanes and tujol have no independent assignment. Leave
+# @metan@o, @metano@ and the other independent roots untouched.
+_MARKED_CHEMICAL = re.compile(
+    r"(?<![\w@%’'-])@(?:(?:et|prop|heks)an(?:@[oa]j?n?|[oa]j?n?@)|tujol(?:@oj?n?|oj?n?@))(?![\w@%’'-])", re.I
+)
+
+
+_CHEMICAL_WORD = re.compile(_CHEMICAL_BOUNDARY.pattern + "|" + _MARKED_CHEMICAL.pattern, re.I)
+
+
+def _expand_chemical_marks(text, matches):
+    spans = {match.span() for match in matches}
+
+    def expand(word):
+        mark = AT_PATTERN.search(text, *word.span())
+        return word[0].replace("@", "") if mark and mark.span() in spans else word[0]
+
+    return _CHEMICAL_WORD.sub(expand, text)
+
+
 def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                            global_rules, html_mode, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None, format_type=''):
     source, used = text, set()
@@ -1167,6 +1207,13 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         if expanded != text:
             text = expanded
             matches = _at_enclosed_matches(text, [t for t, _ in skipped] if explicit_occurrences else ())
+    if (matches and reviewed_local_decompositions and assignment_edition == "current"
+            and any(mark in text.lower() for mark in ("@met@", "@et@", "@prop@", "@heks@",
+                                                       "@etan", "@propan", "@heksan", "@tujol"))):
+        expanded = _expand_chemical_marks(text, matches)
+        if expanded != text:
+            text = expanded
+            matches = _at_enclosed_matches(text, [t for t, _ in skipped] if explicit_occurrences else ())
     overrides = {}
     if matches and reviewed_local_decompositions and assignment_edition == "current" and "uter" in text.lower():
         matches, overrides = _medical_uterit_spans(text, matches, local_rules, global_rules)
@@ -1189,6 +1236,10 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             overrides.update(flow)
         overrides.update(_reviewed_atom_overrides(text, matches, format_type))
         overrides.update(_marked_noun_overrides(text, matches, format_type))
+        for mark, pattern in (("@met@", _SPLIT_METHYL), ("@prop@", _PROP_PREFIX)):
+            if mark in text.lower():
+                matches, split = _reviewed_stem_spans(text, matches, global_rules, pattern)
+                overrides.update(split)
     payloads = [text[m.start(1):m.end(1)] for m in matches]
     if reviewed_local_decompositions and assignment_edition == 'current':
         exact_forms = _LOCALIZED_GLOBAL_EXACT_REVIEWED | _CURRENT_PECAJ_INFLECTIONS
