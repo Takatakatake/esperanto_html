@@ -403,6 +403,7 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"aci|grafi|logi|reo|tujon|aneuxploid|mezosauxr|pterosauxr|"
     r"akvedukt|aneŭploid|bikonkav|bikonveks|briozo|butilhidroksi|dietil|"
     r"ikneŭmon|ikneuxmon|granulom|angiom|"
+    r"ceratoni|mangifer|kreks|porfiri|focen|ortografi|parget|"
     r"dimetoksi|dron|ekinozo|karafic|karafit|klavikord|metan|"
     r"mezosaŭr|mezozo|neornit|nukleosom|oestrogen|ombropolarimetr|pterosaŭr|"
     r"sporozo|urgener|"
@@ -1016,8 +1017,10 @@ def _tetra_bird_overrides(text, matches, global_rules):
 
 # Keep the complete anaerobi reading ahead of the longer aerobia rule.
 # In metriajn the longer triajn rule can take the final six letters.
+# Likewise eksajn and enajn can take the end of kreksajn and focenajn.
 _REVIEWED_THREE_LETTER_ENDINGS = re.compile(
     r"(?<![\w@%'’])(metriajn|Metriajn|METRIAJN|"
+    r"kreksajn|Kreksajn|KREKSAJN|focenajn|Focenajn|FOCENAJN|"
     r"anaerobiajn|Anaerobiajn|ANAEROBIAJN|anaerobiojn|Anaerobiojn|ANAEROBIOJN)(?![\w@%'’])")
 
 
@@ -1306,7 +1309,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.sort(key=lambda match: match.start())
     reviewed_endings = {}
     if (reviewed_local_decompositions and assignment_edition == 'current'
-            and ('metriajn' in text.lower() or 'anaerobi' in text.lower())):
+            and any(word in text.lower() for word in ('metriajn', 'anaerobi', 'kreksajn', 'focenajn'))):
         forms = [m for m in _REVIEWED_THREE_LETTER_ENDINGS.finditer(text)
                  if format_type != 'HTML格式_Ruby文字_大小调整' or not m[1].lower().startswith('anaerobi')]
         stems = {m[1][:-3] for m in forms}
