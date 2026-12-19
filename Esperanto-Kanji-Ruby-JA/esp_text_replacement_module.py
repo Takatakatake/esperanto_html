@@ -400,6 +400,11 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"bonvol|kakofoni|ŝtern|sxtern|cirkaet|cirku|"
     r"aerobi|anaerobi|arkiteŭt|arkiteuxt|meteorism|kokotraŭst|kokotrauxst|gip|brunfelsi|cestr|kuret|manometr|"
     r"molini|sesleri|ze|zein|fonon|mezon|neŭtron|neuxtron|nukleon|idiotism|krek|"
+    r"aci|grafi|logi|reo|tujon|aneuxploid|mezosauxr|pterosauxr|"
+    r"akvedukt|aneŭploid|bikonkav|bikonveks|briozo|butilhidroksi|dietil|"
+    r"dimetoksi|dron|ekinozo|karafic|karafit|klavikord|metan|"
+    r"mezosaŭr|mezozo|neornit|nukleosom|oestrogen|ombropolarimetr|pterosaŭr|"
+    r"sporozo|urgener|"
     r"karduel|serin|elani|aeroplan|hidroplan|hidroaeroplan)([ao]j?n?|en?)@(?![\w@%'’])", re.I
 )
 # Plain 甲基 and 马栗 recover as kiras+baz and hipokaŝtan. Reuse the
@@ -623,6 +628,54 @@ _EXPLICIT_CANONICAL_ROOTS = frozenset({
     # The final i is part of the explicitly requested root.
     'endoskopi', 'mikroskopi', 'telefoni', 'fotografi', 'asistoli', 'eŭfoni',
 })
+
+
+# Exact root requests can differ from the learner's spelling in running
+# text (e.g. @akvedukt@o and akvedukto). Never match substrings.
+_REVIEWED_ATOMS = frozenset("""
+akvedukt aneŭploid bikonkav bikonveks briozo butilhidroksi dietil dimetoksi
+dron ekinozo karafic karafit klavikord metan mezosaŭr mezozo neornit nukleosom
+oestrogen ombropolarimetr pterosaŭr sporozo urgener
+""".split())
+# log+i, graf+i, ac+i, re+o and tuj+on can be complete words. The
+# agricultural verb but/i must not displace the chemical prefix but/.
+_INFLECTED_ATOMS = frozenset(('aci', 'grafi', 'logi', 'reo', 'tujon'))
+_ATOM_END = re.compile(r"[ao]j?n?(?![\w@%'’])", re.I)
+_VERB_END = re.compile(r"(?:i|[aiou]s|u)(?![\w@%'’])", re.I)
+_MARKED_VERB = re.compile(r"(?<![\w@%'’])@(but|dron)(i|[aiou]s|u)@(?![\w@%'’])", re.I)
+_MARKED_FLOW = re.compile(
+    r"(?<![\w@%'’])(@reo@(?:@logi@|@stat@|logi|stat))(?=oj?n?(?![\w@%'’]))", re.I
+)
+
+
+def _reviewed_atom_overrides(text, matches, format_type):
+    # Use the marker offset, not just its payload. Both senses of the
+    # same token can occur in a sentence. Keep the x spelling of iĝ.
+    targets = {}
+    for match in matches:
+        word = match[1]
+        root = word.lower()
+        if (root in _REVIEWED_ATOMS
+                or (root in _INFLECTED_ATOMS and _ATOM_END.match(text, match.end()))
+                or (root == 'but' and _VERB_END.match(text, match.end()))):
+            targets[match.start()] = word
+    if not targets:
+        return {}
+    if format_type == 'HTML格式_Ruby文字_大小调整':
+        return {pos: _medical_ruby(word, _MARKED_GLOSSES[word.lower()])
+                for pos, word in targets.items() if word.lower() in _MARKED_GLOSSES}
+    pure = format_type == '替换后文字列のみ(仅)保留(简单替换)'
+    if not pure and '汉字替换' not in format_type:
+        return {}
+    labels, widths = _explicit_canonical_assignment_data({w.lower() for w in targets.values()})
+    if pure:
+        return {pos: labels[word.lower()] for pos, word in targets.items()}
+    from esp_replacement_json_make_module import output_format
+    return {pos: output_format(word, labels[word.lower()], format_type, widths)
+            for pos, word in targets.items()}
+
+
+_MARKED_GLOSSES = {'dimetoksi': 'ジメトキシ', 'urgener': '泌尿生殖の', 'ombropolarimetr': '偏光計の構成部（duon-で半影偏光計）'}
 
 
 # These are reviewed nouns only when followed by an explicit noun ending.
@@ -1062,6 +1115,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             # In ze/in/o the in is literal. Preserve explicit @ze@@in@o.
             text = re.sub(r"(?<![\w@%'’])@(ze)@(in)(?=oj?n?(?![\w@%'’]))",
                           r"@\1\2@", text, flags=re.I)
+            text = _MARKED_VERB.sub(r"@\1@\2", text)
             text = _REVIEWED_WHOLE_FORM.sub(r"@\1@\2", text)
         if "HX" in text or "UX" in text:
             text = _POUCH_CAPITAL_X.sub(
@@ -1102,6 +1156,10 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         matches, icons = _reviewed_stem_spans(text, matches, global_rules, _MARKED_ICON)
         overrides.update(icons)
     if matches and reviewed_local_decompositions and assignment_edition == "current":
+        if "@reo@" in text.lower():
+            matches, flow = _reviewed_stem_spans(text, matches, global_rules, _MARKED_FLOW)
+            overrides.update(flow)
+        overrides.update(_reviewed_atom_overrides(text, matches, format_type))
         overrides.update(_marked_noun_overrides(text, matches, format_type))
     payloads = [text[m.start(1):m.end(1)] for m in matches]
     if reviewed_local_decompositions and assignment_edition == 'current':
