@@ -1115,7 +1115,11 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             # In ze/in/o the in is literal. Preserve explicit @ze@@in@o.
             text = re.sub(r"(?<![\w@%'’])@(ze)@(in)(?=oj?n?(?![\w@%'’]))",
                           r"@\1\2@", text, flags=re.I)
-            text = _MARKED_VERB.sub(r"@\1@\2", text)
+            # Keep the verb ending inside the local gloss rules, e.g.
+            # @dronis@ must retain the past-tense annotation on is.
+            verb_parts = (r"@\1@@\2@" if format_type == "HTML格式_Ruby文字_大小调整"
+                          else r"@\1@\2")
+            text = _MARKED_VERB.sub(verb_parts, text)
             text = _REVIEWED_WHOLE_FORM.sub(r"@\1@\2", text)
         if "HX" in text or "UX" in text:
             text = _POUCH_CAPITAL_X.sub(
