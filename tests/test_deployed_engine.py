@@ -8,6 +8,28 @@ import unittest
 
 
 class DeployedEngineTests(unittest.TestCase):
+
+    def test_overlay_follows_checkout_without_mutating_running_conversion(self):
+        import importlib.util
+        from unittest.mock import patch
+        app = Path(__file__).resolve().parents[1] / "Esperanto-Kanji-Ruby-JA"
+        spec = importlib.util.spec_from_file_location("overlay_test", app / "esp_deployed_overlay.py")
+        loader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(loader)
+        with tempfile.TemporaryDirectory() as d, patch.dict(sys.modules, {"esp_overlay_module": object()}):
+            path = Path(d, "esp_overlay_module.py")
+            path.write_bytes(b"answer = 10")
+            old = loader.current_overlay(d)
+            self.assertIs(old, loader.current_overlay(d))
+            path.write_bytes(b"answer = 11")
+            new = loader.current_overlay(d)
+            self.assertEqual(new.answer, 11)
+            self.assertEqual(old.answer, 10)
+            self.assertEqual(new.__file__, str(path.resolve()))
+        actual = loader.current_overlay(app)
+        self.assertNotIn("gastronomi", actual._glossed_rootset(str(app / "app_data"), "legacy"))
+        self.assertIn("gastronomi", actual._glossed_rootset(str(app / "app_data"), "current"))
+
     def test_metadata_follows_same_size_update_and_keeps_prior_session(self):
         import importlib.util
         from unittest.mock import patch

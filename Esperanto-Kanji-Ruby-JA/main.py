@@ -27,8 +27,10 @@ except RuntimeError:
 
 
 from esp_deployed_engine import current_engine
+from esp_deployed_overlay import current_overlay
 
 _engine = current_engine(APP_DIR)
+_overlay = current_overlay(APP_DIR)
 
 ## 関数のキャッシュを活用することで、デフォルトの置換用JSONファイル(50MB程度)の読み込みを早くする。(約1.0秒→0.5秒 の短縮)
 def load_replacements_lists(json_path: str) -> Tuple[List, List, List]:
@@ -115,7 +117,7 @@ with st.expander("📂 手動補正ファイル(user_corrections.json)を読み�
     _cor_up = st.file_uploader("user_corrections.json", type="json", key="main_cor_upload")
     if _cor_up is not None and st.session_state.get("main_cor_loaded") != getattr(_cor_up, "file_id", True):
         try:
-            import esp_overlay_module as _ovu
+            _ovu = _overlay
             _decs = [c.get("decomp") for c in json.load(_cor_up) if isinstance(c, dict) and c.get("decomp")]
             _new = []
             for _dc in _decs:
@@ -270,7 +272,7 @@ def convert_submitted_text(
 
     if bundled_path:
         try:
-            import esp_overlay_module as _ov
+            _ov = _overlay
             _ov_mode = "kanji" if selected_option in ("🈶 漢字化（漢字＋語根ルビ）", "✂️ 漢字化・純粋置換（タグなしテキスト）") else "ruby"
             _ov_entries_raw = _ov.load_overlay_entries(DATA_DIR, _ov_mode, assignment_edition)
             if selected_option == "✂️ 漢字化・純粋置換（タグなしテキスト）":
@@ -322,7 +324,7 @@ def convert_submitted_text(
     # 自動補正を最優先でmergeして2パス目を描画(機構レベルで欠陥クラスを一掃)。
     # 孤立が無ければ何もしない(通常テキストは大半がこれ)。
     try:
-        import esp_overlay_module as _ovx
+        _ovx = _overlay
         _afmode = "kanji" if selected_option in ("🈶 漢字化（漢字＋語根ルビ）", "✂️ 漢字化・純粋置換（タグなしテキスト）") else "ruby"  # sample_btn_marker
         _auto_strip_pure = (selected_option == "✂️ 漢字化・純粋置換（タグなしテキスト）")
         correction_edition = assignment_edition if bundled_path else "current"
