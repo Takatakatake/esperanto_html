@@ -207,9 +207,10 @@ def resolve_path(data_dir, role, edition="current"):
     if edition == "legacy" and language(data) == "JA" and role in ("ruby_csv", "word_anno"):
         name = {"ruby_csv": "ruby.csv", "word_anno": "word_anno.json.gz"}[role]
         return root_dir(data) / "assignment_editions" / "legacy" / "JA" / name
-    if edition == "legacy" and language(data) == "KO" and role in ("ruby_csv", "word_anno"):
-        name = RUBY_CSV["KO"] if role == "ruby_csv" else "word_anno.json"
-        return data / "frozen_ko" / name
+    if edition == "legacy" and language(data) in ("KO", "ZH") and role in ("ruby_csv", "word_anno"):
+        lang = language(data)
+        name = RUBY_CSV[lang] if role == "ruby_csv" else "word_anno.json"
+        return data / ("frozen_" + lang.lower()) / name
     if role == "word_anno":
         return data / "word_anno.json"
     if role == "ruby":
