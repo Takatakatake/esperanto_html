@@ -452,7 +452,7 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"nucifrag|perisore|pirokorak|krakt|kameciparis|gastronom|gastronomi|rinocer|rinocered|"
     r"kokolit|kokolitul|anakardi|anakardiac|baŭhini|bauxhini|der|kuriterapi|a?klimatiz|"
     r"pterokarp|dipterokarp(?:ac)?|tragant|monokl|binokl|kopaifer|karagan|himene|"
-    r"sparti|cercid|delonik|eritren|kolute|sofor|"
+    r"sparti|cercid|delonik|eritren|kolute|sofor|(?:mal)?simpati(?:ant)?|"
     r"kopaiv(?:arb|uj)?|spam(?:ist)?|"
     r"dimetoksi|dron|ekinozo|karafic|karafit|klavikord|metan|"
     r"mezosaŭr|mezozo|neornit|nukleosom|oestrogen|ombropolarimetr|pterosaŭr|"
@@ -1220,6 +1220,18 @@ def _expand_chemical_marks(text, matches):
 # word starting with but (butono, butero, buteo, etc.).
 _BUT_WORD = re.compile(r"(?<![\w@%’'-])((?:@?izo)?@?but[a-z@]{0,24})(?![\w@%’'-])", re.I)
 _BUT_FORM = re.compile(r"(but(?:ilhidroksi(?:anizol|toluen)|adien|anon|anol|an|en|in|il)?|izobutanol)([oa]j?n?)", re.I)
+_BHUTANESE = re.compile(r"(?:@?butan@?@?an@?[ao]j?n?@?|@butanan@[ao]j?n?)", re.I)
+_BUTYL_CONTEXT = re.compile(r"[ \t]+(?:klorid|acetat|alkohol)oj?n?(?![\w@%’'-])", re.I)
+
+
+def _butyl_adjective(word, gloss, format_type):
+    """The three attested chemical collocations use but + alkyl -il."""
+    if gloss:
+        return _medical_ruby(word[:5], "ブチル基") + word[5:]
+    if '汉字替换' in format_type:
+        return (f'<ruby>丁<rt class="L_L">{word[:3]}</rt></ruby>'
+                f'<ruby>基<rt class="XXL_L">{word[3:5]}</rt></ruby>' + word[5:])
+    return '丁基' + word[5:]
 
 
 def _but_forms(text, global_rules, format_type, marks=None):
@@ -1228,7 +1240,7 @@ def _but_forms(text, global_rules, format_type, marks=None):
     if not gloss and format_type != '替换后文字列のみ(仅)保留(简单替换)' and '汉字替换' not in format_type:
         return {}
     spans = {m.span() for m in marks} if marks is not None else None
-    anchors, forms = {}, {}
+    anchors, forms, residents = {}, {}, []
     for token in _BUT_WORD.finditer(text):
         src = token[1]
         if ('@' in src) != (spans is not None):
@@ -1241,21 +1253,34 @@ def _but_forms(text, global_rules, format_type, marks=None):
             parts = list(AT_PATTERN.finditer(text, *token.span()))
             if not parts or any(p.span() not in spans for p in parts):
                 continue
-            if src.count('@') != 2 and not re.fullmatch(r'@but@@il@oj?n?', src, re.I):
+            if src.count('@') != 2 and not re.fullmatch(r'(?:@but@@il@|@butan@@an@)[ao]j?n?', src, re.I):
                 continue
             marked = parts[0][1].lower()
+        # Match the capitalized country only, and respect explicit splits.
+        if (word[0].isupper() and _BHUTANESE.fullmatch(src)
+                and marked in ('', 'butan', 'butanan', 'an', word.lower())):
+            residents.append((token, word))
+            continue
         form = _BUT_FORM.fullmatch(word)
         bare_butan = word.lower() == 'butan' and marked
         if form or bare_butan:
             stem, end = (word, '') if bare_butan else form.groups()
             root = stem.lower()
-            if end.lower().startswith('a') and root != 'butan':
+            if end.lower().startswith('a') and root not in ('butan', 'butil'):
                 continue
             if marked and marked not in (root, word.lower(), 'but'):
                 if not (root == 'butanol' and marked == 'butan'):
                     continue
-            # A bare buton or @buton@ can be the button root.
-            if word.lower() == 'buton' and marked != 'but':
+            # As for sal/on and @salon@, the explicit long root takes
+            # precedence only when marked. Keep butono and its forms intact.
+            if marked == 'buton':
+                anchors[token] = (word + ('O' if word.isupper() else 'o'), 1, '')
+                continue
+            # Keep the existing agricultural butila as the default. Never
+            # override @but@ilaj or @but@@il@aj with a chemical reading.
+            if (root == 'butil' and end.lower().startswith('a') and marked != 'but'
+                    and _BUTYL_CONTEXT.match(text, token.end())):
+                forms[token] = _butyl_adjective(word, gloss, format_type)
                 continue
             if root == 'but':
                 anchors[token] = (stem + ('I' if stem.isupper() else 'i'), 1, end)
@@ -1280,10 +1305,14 @@ def _but_forms(text, global_rules, format_type, marks=None):
             forms[token] = _medical_ruby(word, '炭素4個')
         elif not marked and not gloss and re.fullmatch(r'but(?:i|[aiou]s|u)', word, re.I):
             anchors[token] = (word[:3] + ('I' if word.isupper() else 'i'), 1, word[3:])
-    if anchors:
+    if anchors or residents:
         # Never borrow a generated or per-user correction as the stem of
         # another word. Direct manual corrections keep their normal priority.
         wanted = {key for key, _, _ in anchors.values()}
+        if residents:
+            wanted.add('ano')
+            if gloss:
+                wanted.add('Butan')
         ordinary = {}
         for old, new, tag in global_rules:
             key = old.strip(' ')
@@ -1291,6 +1320,11 @@ def _but_forms(text, global_rules, format_type, marks=None):
                 ordinary.setdefault(key, new.strip(' '))
                 if len(ordinary) == len(wanted):
                     break
+        for token, word in residents:
+            if 'ano' in ordinary and (not gloss or 'Butan' in ordinary):
+                country = ordinary['Butan'].replace('>Butan<', '>' + word[:5] + '<', 1) if gloss else word[:5]
+                member = ordinary['ano'][:-1].replace('>an<', '>' + word[5:7] + '<', 1)
+                forms[token] = country + member + word[7:]
         for token, (key, cut, suffix) in anchors.items():
             if key in ordinary:
                 rendered = ordinary[key]
@@ -1593,9 +1627,12 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                                 for m in terms})
         normal_matches.extend(terms)
         normal_matches.sort(key=lambda match: match.start())
+    but_positions = {}
     if reviewed_local_decompositions and assignment_edition == 'current' and 'but' in text.lower():
         selected = _but_forms(text, global_rules, format_type)
         compounds_found.update({m[1]: result for m, result in selected.items()})
+        # Two copies of butila in one line may have different senses.
+        but_positions = {m.start(): result for m, result in selected.items()}
         normal_matches.extend(selected)
         normal_matches.sort(key=lambda m: m.start())
     # Do not pre-empt a longer explicit correction (including a legacy phrase
@@ -1623,7 +1660,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     normal_renderings.update(reviewed_endings)
     normal_renderings.update(duck_fir)
     text, corrected = _capture_marker_spans(
-        text, normal_matches, _marker_tokens([], '@', source, used), normal_renderings.__getitem__,
+        text, normal_matches, _marker_tokens([], '@', source, used), normal_renderings.__getitem__, but_positions,
     )
     return escape(text), localized + corrected, skipped
 
