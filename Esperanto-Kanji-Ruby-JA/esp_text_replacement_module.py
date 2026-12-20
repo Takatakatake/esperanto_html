@@ -451,6 +451,7 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"goliat|partenocis|mirmeleon|formikleon|litops|"
     r"nucifrag|perisore|pirokorak|krakt|kameciparis|gastronom|gastronomi|rinocer|rinocered|"
     r"kokolit|kokolitul|anakardi|anakardiac|baŭhini|bauxhini|der|kuriterapi|a?klimatiz|"
+    r"kopaiv(?:arb|uj)?|spam(?:ist)?|"
     r"dimetoksi|dron|ekinozo|karafic|karafit|klavikord|metan|"
     r"mezosaŭr|mezozo|neornit|nukleosom|oestrogen|ombropolarimetr|pterosaŭr|"
     r"sporozo|urgener|"
@@ -1065,8 +1066,10 @@ def _tetra_bird_overrides(text, matches, global_rules):
 # Keep the complete anaerobi reading ahead of the longer aerobia rule.
 # In metriajn the longer triajn rule can take the final six letters.
 # Likewise eksajn and enajn can take the end of kreksajn and focenajn.
+# Preserve spam/ist/ojn ahead of the unrelated am/ist/ojn match.
 _REVIEWED_THREE_LETTER_ENDINGS = re.compile(
     r"(?<![\w@%'’])(metriajn|Metriajn|METRIAJN|"
+    r"spamistojn|Spamistojn|SPAMISTOJN|"
     r"kreksajn|Kreksajn|KREKSAJN|focenajn|Focenajn|FOCENAJN|"
     r"anaerobiajn|Anaerobiajn|ANAEROBIAJN|anaerobiojn|Anaerobiojn|ANAEROBIOJN)(?![\w@%'’])")
 
@@ -1263,6 +1266,9 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             # nouns @baŝon@, @baŝoj@ and @baŝojn@ have the shorter root baŝ.
             text = re.sub(r"(?<![\w@%'’])@(baŝ|basx)(o(?:n|jn?))@(?![\w@%'’])",
                           r"@\1@\2", text, flags=re.I)
+            # Keep the explicit boundary in @kopaiv@ujo and mark uj separately.
+            text = re.sub(r"(?<![\w@%'’])@(kopaiv)@(uj)([ao]j?n?|en?)(?![\w@%'’])",
+                          r"@\1@@\2@\3", text, flags=re.I)
             text = _REVIEWED_WHOLE_FORM.sub(r"@\1@\2", text)
         if "HX" in text or "UX" in text:
             text = _POUCH_CAPITAL_X.sub(
@@ -1394,7 +1400,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.sort(key=lambda match: match.start())
     reviewed_endings = {}
     if (reviewed_local_decompositions and assignment_edition == 'current'
-            and any(word in text.lower() for word in ('metriajn', 'anaerobi', 'kreksajn', 'focenajn'))):
+            and any(word in text.lower() for word in ('metriajn', 'anaerobi', 'kreksajn', 'focenajn', 'spamistojn'))):
         forms = [m for m in _REVIEWED_THREE_LETTER_ENDINGS.finditer(text)
                  if format_type != 'HTML格式_Ruby文字_大小调整' or not m[1].lower().startswith('anaerobi')]
         stems = {m[1][:-3] for m in forms}
