@@ -451,6 +451,8 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"goliat|partenocis|mirmeleon|formikleon|litops|"
     r"nucifrag|perisore|pirokorak|krakt|kameciparis|gastronom|gastronomi|rinocer|rinocered|"
     r"kokolit|kokolitul|anakardi|anakardiac|baŭhini|bauxhini|der|kuriterapi|a?klimatiz|"
+    r"pterokarp|dipterokarp(?:ac)?|tragant|monokl|binokl|kopaifer|karagan|himene|"
+    r"sparti|cercid|delonik|eritren|kolute|sofor|"
     r"kopaiv(?:arb|uj)?|spam(?:ist)?|"
     r"dimetoksi|dron|ekinozo|karafic|karafit|klavikord|metan|"
     r"mezosaŭr|mezozo|neornit|nukleosom|oestrogen|ombropolarimetr|pterosaŭr|"
@@ -1066,9 +1068,10 @@ def _tetra_bird_overrides(text, matches, global_rules):
 # Keep the complete anaerobi reading ahead of the longer aerobia rule.
 # In metriajn the longer triajn rule can take the final six letters.
 # Likewise eksajn and enajn can take the end of kreksajn and focenajn.
-# Preserve spam/ist/ojn ahead of the unrelated am/ist/ojn match.
+# Protect spam/ist/ojn and tragant/ojn from embedded am/ist and ag/ant.
 _REVIEWED_THREE_LETTER_ENDINGS = re.compile(
     r"(?<![\w@%'’])(metriajn|Metriajn|METRIAJN|"
+    r"tragantojn|Tragantojn|TRAGANTOJN|"
     r"spamistojn|Spamistojn|SPAMISTOJN|"
     r"kreksajn|Kreksajn|KREKSAJN|focenajn|Focenajn|FOCENAJN|"
     r"anaerobiajn|Anaerobiajn|ANAEROBIAJN|anaerobiojn|Anaerobiojn|ANAEROBIOJN)(?![\w@%'’])")
@@ -1212,6 +1215,91 @@ def _expand_chemical_marks(text, matches):
     return _CHEMICAL_WORD.sub(expand, text)
 
 
+# but/i, but/il/o are agricultural. The independent but/ marker and the
+# named C4 compounds use the chemical prefix. Do not infer a sense for every
+# word starting with but (butono, butero, buteo, etc.).
+_BUT_WORD = re.compile(r"(?<![\w@%’'-])((?:@?izo)?@?but[a-z@]{0,24})(?![\w@%’'-])", re.I)
+_BUT_FORM = re.compile(r"(but(?:ilhidroksi(?:anizol|toluen)|adien|anon|anol|an|en|in|il)?|izobutanol)([oa]j?n?)", re.I)
+
+
+def _but_forms(text, global_rules, format_type, marks=None):
+    """Select complete reviewed forms, retaining the bundled language's ruby."""
+    gloss = format_type == 'HTML格式_Ruby文字_大小调整'
+    if not gloss and format_type != '替换后文字列のみ(仅)保留(简单替换)' and '汉字替换' not in format_type:
+        return {}
+    spans = {m.span() for m in marks} if marks is not None else None
+    anchors, forms = {}, {}
+    for token in _BUT_WORD.finditer(text):
+        src = token[1]
+        if ('@' in src) != (spans is not None):
+            continue
+        word = src.replace('@', '')
+        if word not in (word.lower(), word.capitalize(), word.upper()):
+            continue
+        marked = ''
+        if spans is not None:
+            parts = list(AT_PATTERN.finditer(text, *token.span()))
+            if not parts or any(p.span() not in spans for p in parts):
+                continue
+            if src.count('@') != 2 and not re.fullmatch(r'@but@@il@oj?n?', src, re.I):
+                continue
+            marked = parts[0][1].lower()
+        form = _BUT_FORM.fullmatch(word)
+        bare_butan = word.lower() == 'butan' and marked
+        if form or bare_butan:
+            stem, end = (word, '') if bare_butan else form.groups()
+            root = stem.lower()
+            if end.lower().startswith('a') and root != 'butan':
+                continue
+            if marked and marked not in (root, word.lower(), 'but'):
+                if not (root == 'butanol' and marked == 'butan'):
+                    continue
+            # A bare buton or @buton@ can be the button root.
+            if word.lower() == 'buton' and marked != 'but':
+                continue
+            if root == 'but':
+                anchors[token] = (stem + ('I' if stem.isupper() else 'i'), 1, end)
+            elif root == 'butan':
+                # Butano (Bhutan) is a separate dictionary entry. @But@ano
+                # explicitly names the chemical prefix even at sentence start.
+                if stem[0].isupper() and marked != 'but':
+                    if gloss:
+                        anchors[token] = (stem, 0, end)
+                    else:
+                        forms[token] = word
+                elif gloss:
+                    anchors[token] = ('butan', 0, end)
+                else:
+                    anchors[token] = (stem[:3], 0, word[3:])
+            elif root == 'butanon':
+                # butanon in isolation is also the accusative of butano.
+                anchors[token] = (stem + end[0], 1, end)
+            else:
+                anchors[token] = (stem, 0, end)
+        elif word.lower() == 'but' and gloss:
+            forms[token] = _medical_ruby(word, '炭素4個')
+        elif not marked and not gloss and re.fullmatch(r'but(?:i|[aiou]s|u)', word, re.I):
+            anchors[token] = (word[:3] + ('I' if word.isupper() else 'i'), 1, word[3:])
+    if anchors:
+        # Never borrow a generated or per-user correction as the stem of
+        # another word. Direct manual corrections keep their normal priority.
+        wanted = {key for key, _, _ in anchors.values()}
+        ordinary = {}
+        for old, new, tag in global_rules:
+            key = old.strip(' ')
+            if key in wanted and not re.fullmatch(r'\$9\d{6}\$', tag.strip()):
+                ordinary.setdefault(key, new.strip(' '))
+                if len(ordinary) == len(wanted):
+                    break
+        for token, (key, cut, suffix) in anchors.items():
+            if key in ordinary:
+                rendered = ordinary[key]
+                if key == 'butan' and gloss:
+                    rendered = rendered.replace('>butan<', '>' + token[1].replace('@', '')[:5] + '<', 1)
+                forms[token] = rendered[:len(rendered) - cut] + suffix
+    return forms
+
+
 def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                            global_rules, html_mode, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None, format_type=''):
     source, used = text, set()
@@ -1257,7 +1345,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                           r"@\1\2@", text, flags=re.I)
             text = re.sub(r"(?<![\w@%'’])@(trap)@(anoj?n?)(?![\w@%'’])",
                           r"@\1\2@", text, flags=re.I)
-            text = re.sub(r"(?<![\w@%'’])@(anakardi)@(ac)(?=[ao]j?n?(?![\w@%'’]))",
+            text = re.sub(r"(?<![\w@%'’])@(anakardi|dipterokarp)@(ac)(?=[ao]j?n?(?![\w@%'’]))",
                           r"@\1\2@", text, flags=re.I)
             if format_type == "HTML格式_Ruby文字_大小调整":
                 text = re.sub(r"(?<![\w@%'’])@(a?klimatiz)@([aiou]s)(?![\w@%'’])",
@@ -1319,6 +1407,13 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         if "@reo@" in text.lower():
             matches, flow = _reviewed_stem_spans(text, matches, global_rules, _MARKED_FLOW)
             overrides.update(flow)
+        if 'but' in text.lower():
+            selected = _but_forms(text, global_rules, format_type, matches)
+            if selected:
+                replaced = {p.span() for m in selected for p in AT_PATTERN.finditer(text, *m.span())}
+                matches = [m for m in matches if m.span() not in replaced] + list(selected)
+                matches.sort(key=lambda m: m.start())
+                overrides.update({m.start(): result for m, result in selected.items()})
         overrides.update(_reviewed_atom_overrides(text, matches, format_type))
         overrides.update(_marked_noun_overrides(text, matches, format_type))
         for mark, pattern in (("@met@", _SPLIT_METHYL), ("@prop@", _PROP_PREFIX)):
@@ -1400,7 +1495,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.sort(key=lambda match: match.start())
     reviewed_endings = {}
     if (reviewed_local_decompositions and assignment_edition == 'current'
-            and any(word in text.lower() for word in ('metriajn', 'anaerobi', 'kreksajn', 'focenajn', 'spamistojn'))):
+            and any(word in text.lower() for word in ('metriajn', 'anaerobi', 'kreksajn', 'focenajn', 'spamistojn', 'tragantojn'))):
         forms = [m for m in _REVIEWED_THREE_LETTER_ENDINGS.finditer(text)
                  if format_type != 'HTML格式_Ruby文字_大小调整' or not m[1].lower().startswith('anaerobi')]
         stems = {m[1][:-3] for m in forms}
@@ -1498,16 +1593,22 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                                 for m in terms})
         normal_matches.extend(terms)
         normal_matches.sort(key=lambda match: match.start())
+    if reviewed_local_decompositions and assignment_edition == 'current' and 'but' in text.lower():
+        selected = _but_forms(text, global_rules, format_type)
+        compounds_found.update({m[1]: result for m, result in selected.items()})
+        normal_matches.extend(selected)
+        normal_matches.sort(key=lambda m: m.start())
     # Do not pre-empt a longer explicit correction (including a legacy phrase
     # entry) by capturing a reviewed word inside its input span.
     if normal_matches:
         for old, _, placeholder in global_rules:
             if old.strip(' ') and re.fullmatch(r'\$9\d{6}\$', placeholder.strip(' ')):
                 # A stray mixed-case variant elsewhere can generate automatic
-                # 911xxxx entries. Keep the reviewed climate distinction for
+                # 911xxxx entries. Keep the climate and but/ distinctions for
                 # these, but continue to honour explicit manual corrections.
                 if (assignment_edition == 'current' and placeholder.strip().startswith('$911')
-                        and 'klimatiz' in old.lower()):
+                        and ('klimatiz' in old.lower() or
+                             (old.strip() in compounds_found and _BUT_WORD.fullmatch(old.strip())))):
                     continue
                 for manual in re.finditer(re.escape(old.strip(' ')), text):
                     normal_matches = [match for match in normal_matches
