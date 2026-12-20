@@ -404,6 +404,7 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"akvedukt|aneŭploid|bikonkav|bikonveks|briozo|butilhidroksi|dietil|"
     r"ikneŭmon|ikneuxmon|granulom|angiom|"
     r"ceratoni|mangifer|kreks|porfiri|focen|ortografi|parget|"
+    r"goliat|partenocis|mirmeleon|formikleon|litops|"
     r"dimetoksi|dron|ekinozo|karafic|karafit|klavikord|metan|"
     r"mezosaŭr|mezozo|neornit|nukleosom|oestrogen|ombropolarimetr|pterosaŭr|"
     r"sporozo|urgener|"
