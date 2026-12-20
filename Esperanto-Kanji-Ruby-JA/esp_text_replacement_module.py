@@ -427,6 +427,13 @@ def _climate_gloss(stem):
             + f'<ruby>{stem[-2:]}<rt class="S_S">{second}</rt></ruby>')
 
 
+# The ordinary otus and noktu can be grammatical forms. Only reuse
+# a dictionary noun for these exact inflections, leaving bare words intact.
+_REVIEWED_NOUN_DERIVATIVES = re.compile(
+    r"(?<![\w@%'’])((koturn|unison|sparti|strig|otus|noktu)(?:aj?n?|en?)|"
+    r"(strig)on)(?![\w@%'’])", re.I
+)
+
 _REVIEWED_WHOLE_FORM = re.compile(
     r"(?<![\w@%'’])@(antheli|antistrof|ikonart|ikonaĵ|ikonajx|"
     r"marsupial|koal|falanger|kironekt|ĥironekt|hxironekt|kaŭpoks|kauxpoks|paleozoik|"
@@ -453,6 +460,8 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"kokolit|kokolitul|anakardi|anakardiac|baŭhini|bauxhini|der|kuriterapi|a?klimatiz|"
     r"pterokarp|dipterokarp(?:ac)?|tragant|monokl|binokl|kopaifer|karagan|himene|"
     r"sparti|cercid|delonik|eritren|kolute|sofor|(?:mal)?simpati(?:ant)?|"
+    r"koturn|pronom|unison|cinamom|agrikultur(?:ist)?|anagir|sarak|robini|nikte|otus|noktu|"
+    r"(?:orel|tur|tufo|neĝo|negxo)strig|strig(?:ed|oform)?|"
     r"kopaiv(?:arb|uj)?|spam(?:ist)?|"
     r"dimetoksi|dron|ekinozo|karafic|karafit|klavikord|metan|"
     r"mezosaŭr|mezozo|neornit|nukleosom|oestrogen|ombropolarimetr|pterosaŭr|"
@@ -745,7 +754,7 @@ _MARKED_NOUN_END = re.compile(r"ojn?(?![\w@%'’])|on?(?![\w@%'’])", re.I)
 _ISOLATED_ROOTS = frozenset("""
 cianorit franj gej glicerid indigozid kromiat leŭkoz meningokok meten metencefal
 naftil nan nukleozid ozid panj reformator rutozid salikilat salikozid sapozid
-sinartr sinost uln vulkaniz
+sinartr sinost uln vulkaniz otus
 """.split())
 _ISOLATED_GLOSSES = {
     'kromiat': 'クロム酸塩',
@@ -770,7 +779,8 @@ def _marked_noun_overrides(text, matches, format_type):
         left = text[match.start()-1:match.start()] if match.start() else ''
         if re.match(r"[\w@%'’]", left):
             continue
-        if _MARKED_NOUN_END.match(text, match.end()):
+        if (_MARKED_NOUN_END.match(text, match.end())
+                or (stem == "otus" and re.match(r"(?:aj?n?|en?)(?![\w@%'’])", text[match.end():], re.I))):
             if not gloss or stem in _ISOLATED_GLOSSES:
                 targets[match.start()] = word
         elif (stem in _ISOLATED_ROOTS and not _JOINED_ROOT.match(left)
@@ -1388,6 +1398,10 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             # nouns @baŝon@, @baŝoj@ and @baŝojn@ have the shorter root baŝ.
             text = re.sub(r"(?<![\w@%'’])@(baŝ|basx)(o(?:n|jn?))@(?![\w@%'’])",
                           r"@\1@\2", text, flags=re.I)
+            # Preserve the family and order readings when just
+            # the root was marked. Adjacent explicit markers stay independent.
+            text = re.sub(r"(?<![\w@%'’])@(strig)@(ed|oform)(?=[ao]j?n?(?![\w@%'’]))",
+                          r"@\1\2@", text, flags=re.I)
             # Keep the explicit boundary in @kopaiv@ujo and mark uj separately.
             text = re.sub(r"(?<![\w@%'’])@(kopaiv)@(uj)([ao]j?n?|en?)(?![\w@%'’])",
                           r"@\1@@\2@\3", text, flags=re.I)
@@ -1528,13 +1542,27 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.extend(_I_STEM_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
     reviewed_endings = {}
+    if reviewed_local_decompositions and assignment_edition == 'current':
+        derivatives = list(_REVIEWED_NOUN_DERIVATIVES.finditer(text))
+        if derivatives:
+            # Use only built-in rules. Direct user corrections take priority below.
+            nouns = {m: (m[2] or m[3]) + ('O' if m[1].isupper() else 'o') for m in derivatives}
+            wanted = set(nouns.values())
+            dictionary = {k: v[:-1] for k, v, token in global_rules if k in wanted
+                          and v.endswith(k[-1]) and not re.fullmatch(r'\$9\d{6}\$', token.strip())}
+            for match, noun in nouns.items():
+                if noun in dictionary:
+                    word = match[1]
+                    reviewed_endings[word] = dictionary[noun] + word[len(noun) - 1:]
+                    normal_matches.append(match)
+            normal_matches.sort(key=lambda m: m.start())
     if (reviewed_local_decompositions and assignment_edition == 'current'
             and any(word in text.lower() for word in ('metriajn', 'anaerobi', 'kreksajn', 'focenajn', 'spamistojn', 'tragantojn'))):
         forms = [m for m in _REVIEWED_THREE_LETTER_ENDINGS.finditer(text)
                  if format_type != 'HTML格式_Ruby文字_大小调整' or not m[1].lower().startswith('anaerobi')]
         stems = {m[1][:-3] for m in forms}
         anchors = _finalized_global_renderings_for_exact_matches(stems, global_rules, stems)
-        reviewed_endings = {m[1]: anchors[m[1][:-3]] + m[1][-3:] for m in forms if m[1][:-3] in anchors}
+        reviewed_endings.update({m[1]: anchors[m[1][:-3]] + m[1][-3:] for m in forms if m[1][:-3] in anchors})
         normal_matches.extend(m for m in forms if m[1] in reviewed_endings)
         normal_matches.sort(key=lambda m: m.start())
     # Keep the ordinary gastr/o/nom(i) spelling (including the linking o).
