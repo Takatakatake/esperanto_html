@@ -407,6 +407,26 @@ _POUCH_CAPITAL_X = re.compile(
 _GASTRONOM_WORD = re.compile(
     r"(?<![\w@%'’])((gastronomi?)(?:[ao]j?n?|en?)?)(?![\w@%'’])", re.I
 )
+# Keep the climate verb separate from a/klimat/iz, including the
+# explicitly marked @aklimatiz@. The ordinary suffix keeps its own rules.
+_AIR_CONDITIONING = re.compile(r"(?<![\w@%'’])((klimatiz|kuriterapi))(?!@)", re.I)
+_CLIMATE_GLOSS = re.compile(r"(?<![\w@%'’])((a?klimatiz)(?:[aiou]s(?![\w@%'’]))?)(?!@)", re.I)
+_BOTANICAL_ENDING = re.compile(r"(?<![\w@%'’])((der|kokolit)(?:[ao]j?n?|en?))(?![\w@%'’])", re.I)
+_MAL_CLIMATE = re.compile(r"(?<![\w@%'’])((mala?klimatiz)(?:i|[aiou]s|u|[ao]j?n?|en?))(?![\w@%'’])", re.I)
+_HOMOGRAPH_NOUNS = frozenset(
+    form for root in ('trapo', 'trapano', 'baŝoo')
+    for tail in ('', 'n', 'j', 'jn')
+    for word in (root + tail,) for form in (word, word.capitalize(), word.upper())
+)
+
+
+def _climate_gloss(stem):
+    # Keep the a, klimat and iz boundaries and annotate their contextual senses.
+    first, second = ('気候', '順化') if len(stem) == 9 else ('空気', '調節')
+    return (stem[:-8] + _medical_ruby(stem[-8:-2], first)
+            + f'<ruby>{stem[-2:]}<rt class="S_S">{second}</rt></ruby>')
+
+
 _REVIEWED_WHOLE_FORM = re.compile(
     r"(?<![\w@%'’])@(antheli|antistrof|ikonart|ikonaĵ|ikonajx|"
     r"marsupial|koal|falanger|kironekt|ĥironekt|hxironekt|kaŭpoks|kauxpoks|paleozoik|"
@@ -430,6 +450,7 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"ceratoni|mangifer|kreks|porfiri|focen|ortografi|parget|"
     r"goliat|partenocis|mirmeleon|formikleon|litops|"
     r"nucifrag|perisore|pirokorak|krakt|kameciparis|gastronom|gastronomi|rinocer|rinocered|"
+    r"kokolit|kokolitul|anakardi|anakardiac|baŭhini|bauxhini|der|kuriterapi|a?klimatiz|"
     r"dimetoksi|dron|ekinozo|karafic|karafit|klavikord|metan|"
     r"mezosaŭr|mezozo|neornit|nukleosom|oestrogen|ombropolarimetr|pterosaŭr|"
     r"sporozo|urgener|"
@@ -670,7 +691,7 @@ oestrogen ombropolarimetr pterosaŭr sporozo urgener
 _INFLECTED_ATOMS = frozenset(('aci', 'grafi', 'logi', 'reo', 'tujon'))
 _ATOM_END = re.compile(r"[ao]j?n?(?![\w@%'’])", re.I)
 _VERB_END = re.compile(r"(?:i|[aiou]s|u)(?![\w@%'’])", re.I)
-_MARKED_VERB = re.compile(r"(?<![\w@%'’])@(but|dron)(i|[aiou]s|u)@(?![\w@%'’])", re.I)
+_MARKED_VERB = re.compile(r"(?<![\w@%'’])@(but|dron|a?klimatiz)(i|[aiou]s|u)@(?![\w@%'’])", re.I)
 _MARKED_FLOW = re.compile(
     r"(?<![\w@%'’])(@reo@(?:@logi@|@stat@|logi|stat))(?=oj?n?(?![\w@%'’]))", re.I
 )
@@ -1220,6 +1241,24 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             # krak + tint is unrelated to the archaic noun krakt/o.
             text = re.sub(r"(?<![\w@%'’])@(kraktint)(i)@(?![\w@%'’])",
                           r"@\1@\2", text, flags=re.I)
+            # Keep the suffix available to the regular grammar rules. In
+            # particular @klimatiziĝi@ must not read ĝi as a pronoun.
+            text = re.sub(r"(?<![\w@%'’])@(a?klimatiz)((?:il|it|ad|int|ant|ist|ism|ebl|iĝ|igx|ig)"
+                          r"(?:[ao]j?n?|en?|i)?)@(?![\w@%'’])",
+                          r"@\1@\2", text, flags=re.I)
+            text = re.sub(r"(?<![\w@%'’])@(a?klimatiz)(il|it|ad)@(?=[ao]j?n?(?![\w@%'’]))",
+                          r"@\1@\2", text, flags=re.I)
+            # Let a complete Trapo/baŝoo keep its case-specific sense, and
+            # trap/an/o its own reading. Do not alter @trap@@an@o.
+            text = re.sub(r"(?<![\w@%'’])@(trap(?:an)?|baŝo)@(oj?n?)(?![\w@%'’])",
+                          r"@\1\2@", text, flags=re.I)
+            text = re.sub(r"(?<![\w@%'’])@(trap)@(anoj?n?)(?![\w@%'’])",
+                          r"@\1\2@", text, flags=re.I)
+            text = re.sub(r"(?<![\w@%'’])@(anakardi)@(ac)(?=[ao]j?n?(?![\w@%'’]))",
+                          r"@\1\2@", text, flags=re.I)
+            if format_type == "HTML格式_Ruby文字_大小调整":
+                text = re.sub(r"(?<![\w@%'’])@(a?klimatiz)@([aiou]s)(?![\w@%'’])",
+                              r"@\1@@\2@", text, flags=re.I)
             text = _REVIEWED_WHOLE_FORM.sub(r"@\1@\2", text)
         if "HX" in text or "UX" in text:
             text = _POUCH_CAPITAL_X.sub(
@@ -1280,6 +1319,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     if reviewed_local_decompositions and assignment_edition == 'current':
         exact_forms = _LOCALIZED_GLOBAL_EXACT_REVIEWED | _CURRENT_PECAJ_INFLECTIONS
         exact_forms |= {'zein', 'Zein', 'ZEIN'}
+        exact_forms |= _HOMOGRAPH_NOUNS
         exact_forms |= {'rinocered', 'Rinocered', 'RINOCERED', 'kraktint', 'Kraktint', 'KRAKTINT'}
         if format_type == 'HTML格式_Ruby文字_大小调整':
             # Reuse the selected language's ordinary anti/fon and ekologi glosses.
@@ -1287,6 +1327,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             exact_forms |= {'antifon', 'Antifon', 'ANTIFON', 'ekologi', 'Ekologi', 'EKOLOGI'}
             # @antibiotik@ requires the whole-word gloss, not an + tibi + o + tik.
             exact_forms |= {'antibiotik', 'Antibiotik', 'ANTIBIOTIK'}
+            exact_forms |= {'kuriterapi', 'Kuriterapi', 'KURITERAPI'}
             # Read anti/nomi and anti/prot/on with the same glosses as ordinary words.
             exact_forms |= {'antinomi', 'Antinomi', 'ANTINOMI',
                             'antiproton', 'Antiproton', 'ANTIPROTON'}
@@ -1316,6 +1357,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             reviewed.update({stem: _medical_ruby(stem, _MEDICAL_STEMS[stem.lower()])
                              for stem in payloads if stem.lower() in _MEDICAL_STEMS})
             reviewed.update(_current_particle_glosses(payloads, global_rules))
+            reviewed.update({stem: _climate_gloss(stem) for stem in payloads
+                             if stem.lower() in ('klimatiz', 'aklimatiz')})
 
     def render_local(payload):
         return _render_localized_payload(payload, local_rules, finalized, reviewed, escape)
@@ -1368,6 +1411,38 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                     reviewed_endings[word] = anchors[stem] + word[len(stem):]
                     normal_matches.append(match)
             normal_matches.sort(key=lambda match: match.start())
+    if (reviewed_local_decompositions and assignment_edition == 'current'
+            and any(key in text.lower() for key in ('klimatiz', 'kuriterapi', 'der', 'kokolit'))):
+        gloss = format_type == 'HTML格式_Ruby文字_大小调整'
+        forms = list(_BOTANICAL_ENDING.finditer(text))
+        forms.extend(_MAL_CLIMATE.finditer(text))
+        forms.extend((_CLIMATE_GLOSS if gloss else _AIR_CONDITIONING).finditer(text))
+        stems = {m[2] for m in forms}
+        tenses = {m[1][len(m[2]):] for m in forms if 'klimatiz' in m[2].lower() and len(m[1]) > len(m[2])}
+        if stems:
+            stems.update(part for m in forms if m[2].lower().startswith('mal')
+                         for part in (m[2][:3], m[2][3:]))
+            stems.update(m[2][4:] for m in forms if m[2].lower() == 'kuriterapi')
+            atoms = {old: new for old, new, _ in local_rules if old in stems or old in tenses}
+            for match in forms:
+                word, stem = match[1], match[2]
+                suffix = word[len(stem):]
+                if gloss and stem.lower() in ('klimatiz', 'aklimatiz'):
+                    reviewed_endings[word] = _climate_gloss(stem) + atoms.get(suffix, suffix)
+                elif stem.lower().startswith('mal') and stem[:3] in atoms and (gloss or stem[3:] in atoms):
+                    # Reuse the two independent stems after mal. Retain the
+                    # a in Esperanto text and retain the tense annotation.
+                    root = _climate_gloss(stem[3:]) if gloss else atoms[stem[3:]]
+                    tail = atoms.get(suffix, suffix) if gloss and suffix.lower() in ('as', 'is', 'os', 'us') else suffix
+                    reviewed_endings[word] = atoms[stem[:3]] + root + tail
+                elif stem.lower() == 'kuriterapi' and stem[4:] in atoms:
+                    reviewed_endings[word] = stem[:4] + atoms[stem[4:]]
+                elif stem in atoms:
+                    reviewed_endings[word] = atoms[stem] + suffix
+                else:
+                    continue
+                normal_matches.append(match)
+            normal_matches.sort(key=lambda match: match.start())
     duck_fir = {}
     if compounds:
         matches = list(_DUCK_FIR_WORD.finditer(text))
@@ -1418,6 +1493,12 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     if normal_matches:
         for old, _, placeholder in global_rules:
             if old.strip(' ') and re.fullmatch(r'\$9\d{6}\$', placeholder.strip(' ')):
+                # A stray mixed-case variant elsewhere can generate automatic
+                # 911xxxx entries. Keep the reviewed climate distinction for
+                # these, but continue to honour explicit manual corrections.
+                if (assignment_edition == 'current' and placeholder.strip().startswith('$911')
+                        and 'klimatiz' in old.lower()):
+                    continue
                 for manual in re.finditer(re.escape(old.strip(' ')), text):
                     normal_matches = [match for match in normal_matches
                                       if match.end() <= manual.start() or match.start() >= manual.end()]
