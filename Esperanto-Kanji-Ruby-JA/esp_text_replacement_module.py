@@ -1259,6 +1259,10 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             if format_type == "HTML格式_Ruby文字_大小调整":
                 text = re.sub(r"(?<![\w@%'’])@(a?klimatiz)@([aiou]s)(?![\w@%'’])",
                               r"@\1@@\2@", text, flags=re.I)
+            # @baŝo@ is the plant root. Only the complete inflected tarp
+            # nouns @baŝon@, @baŝoj@ and @baŝojn@ have the shorter root baŝ.
+            text = re.sub(r"(?<![\w@%'’])@(baŝ|basx)(o(?:n|jn?))@(?![\w@%'’])",
+                          r"@\1@\2", text, flags=re.I)
             text = _REVIEWED_WHOLE_FORM.sub(r"@\1@\2", text)
         if "HX" in text or "UX" in text:
             text = _POUCH_CAPITAL_X.sub(
