@@ -348,9 +348,15 @@ _RUBY_BLOCK = re.compile(r"<ruby>(.*?)<rt[^>]*>(.*?)</rt></ruby>", re.S)
 _LATIN_RE = re.compile(r"[" + _LATIN_CLASS + "]")
 
 
-def _glossed_rootset(data_dir):
+def _glossed_rootset(data_dir, edition="current"):
     """訳/漢字が付いた語根(=表示可能)の集合。ルビCSV基準(言語非依存の語根集合)。"""
-    rd = _build_root_dict(data_dir, _ruby_csv(data_dir), RUBY_FMT)
+    # Use the same edition for candidate selection as for rendering. A new
+    # explicit root must not change automatic corrections in frozen text.
+    rd = _build_root_dict(data_dir, _ruby_csv(data_dir), RUBY_FMT, edition)
+    if edition == "legacy":
+        # Historically the JA candidate set already recognized sakarid.
+        # Preserve only that boundary, without adding a gloss to frozen data.
+        return frozenset(r for r in rd if len(r) >= 2) | {"sakarid"}
     return frozenset(r for r in rd if len(r) >= 2)
 
 
@@ -391,14 +397,14 @@ def _clean_split(word, rootset):
     return None
 
 
-def autofix_decomp(word, data_dir):
+def autofix_decomp(word, data_dir, edition="current"):
     """先頭1字孤立した word の『正しい分解』を返す。改善できなければ None。
        戻り値はスラッシュ区切り(例 'fer/o', 'kor/lig', 'kvedlinburg/o')。"""
     low = word.lower()
     if len(low) < 3 or not re.fullmatch(r"[a-zĉĝĥĵŝŭ]+", low):
         return None
     if not word[:1].isupper():  # 小文字: 訳付き語根で綺麗に割れるなら分解
-        cs = _clean_split(low, _glossed_rootset(data_dir))
+        cs = _clean_split(low, _glossed_rootset(data_dir, edition))
         if cs and cs.replace("/", "") == low:
             return cs
     for e in ("jn", "j", "n"):  # フォールバック(固有名詞・外来語): 屈折語尾を剥がし幹を丸ごと
@@ -441,7 +447,7 @@ def auto_overlay_entries(html_pass1, data_dir, mode, edition="current"):
     entries = []
     for w in sorted(find_stranded_words(html_pass1)):
         try:
-            d = autofix_decomp(w, data_dir)
+            d = autofix_decomp(w, data_dir, edition)
             if not d or d.replace("/", "").lower() != w.lower():
                 continue
             corr = build_correction(d, data_dir, edition)

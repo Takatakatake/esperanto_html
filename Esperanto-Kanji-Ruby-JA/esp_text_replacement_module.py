@@ -404,6 +404,9 @@ _POUCH_CAPITAL_X = re.compile(
 )
 # In @anthelion@ the final on is grammatical, not the fraction suffix.
 # Also leave @ant@@heli@ and @ik@on untouched.
+_GASTRONOM_WORD = re.compile(
+    r"(?<![\w@%'’])((gastronomi?)(?:[ao]j?n?|en?)?)(?![\w@%'’])", re.I
+)
 _REVIEWED_WHOLE_FORM = re.compile(
     r"(?<![\w@%'’])@(antheli|antistrof|ikonart|ikonaĵ|ikonajx|"
     r"marsupial|koal|falanger|kironekt|ĥironekt|hxironekt|kaŭpoks|kauxpoks|paleozoik|"
@@ -426,6 +429,7 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"ikneŭmon|ikneuxmon|granulom|angiom|"
     r"ceratoni|mangifer|kreks|porfiri|focen|ortografi|parget|"
     r"goliat|partenocis|mirmeleon|formikleon|litops|"
+    r"nucifrag|perisore|pirokorak|krakt|kameciparis|gastronom|gastronomi|rinocer|rinocered|"
     r"dimetoksi|dron|ekinozo|karafic|karafit|klavikord|metan|"
     r"mezosaŭr|mezozo|neornit|nukleosom|oestrogen|ombropolarimetr|pterosaŭr|"
     r"sporozo|urgener|"
@@ -1209,6 +1213,13 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             verb_parts = (r"@\1@@\2@" if format_type == "HTML格式_Ruby文字_大小调整"
                           else r"@\1@\2")
             text = _MARKED_VERB.sub(verb_parts, text)
+            # Preserve the existing family annotation and the grammatical
+            # ending in @rinocer@edoj. Explicit @rinocer@@ed@oj stays split.
+            text = re.sub(r"(?<![\w@%'’])@(rinocer)@(ed)(?=[ao]j?n?(?![\w@%'’]))",
+                          r"@\1\2@", text, flags=re.I)
+            # krak + tint is unrelated to the archaic noun krakt/o.
+            text = re.sub(r"(?<![\w@%'’])@(kraktint)(i)@(?![\w@%'’])",
+                          r"@\1@\2", text, flags=re.I)
             text = _REVIEWED_WHOLE_FORM.sub(r"@\1@\2", text)
         if "HX" in text or "UX" in text:
             text = _POUCH_CAPITAL_X.sub(
@@ -1269,6 +1280,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     if reviewed_local_decompositions and assignment_edition == 'current':
         exact_forms = _LOCALIZED_GLOBAL_EXACT_REVIEWED | _CURRENT_PECAJ_INFLECTIONS
         exact_forms |= {'zein', 'Zein', 'ZEIN'}
+        exact_forms |= {'rinocered', 'Rinocered', 'RINOCERED', 'kraktint', 'Kraktint', 'KRAKTINT'}
         if format_type == 'HTML格式_Ruby文字_大小调整':
             # Reuse the selected language's ordinary anti/fon and ekologi glosses.
             # The local fallback would read an + tifon or ek + ologi instead.
@@ -1343,6 +1355,19 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         reviewed_endings = {m[1]: anchors[m[1][:-3]] + m[1][-3:] for m in forms if m[1][:-3] in anchors}
         normal_matches.extend(m for m in forms if m[1] in reviewed_endings)
         normal_matches.sort(key=lambda m: m.start())
+    # Keep the ordinary gastr/o/nom(i) spelling (including the linking o).
+    # Protect the exact word so astr(o)nom(i) cannot consume everything after g.
+    if reviewed_local_decompositions and assignment_edition == 'current' and 'gastronom' in text.lower():
+        forms = list(_GASTRONOM_WORD.finditer(text))
+        stems = {m[2] for m in forms}
+        if stems:
+            anchors = {old: new for old, new, _ in global_rules if old in stems}
+            for match in forms:
+                word, stem = match[1], match[2]
+                if stem in anchors:
+                    reviewed_endings[word] = anchors[stem] + word[len(stem):]
+                    normal_matches.append(match)
+            normal_matches.sort(key=lambda match: match.start())
     duck_fir = {}
     if compounds:
         matches = list(_DUCK_FIR_WORD.finditer(text))
