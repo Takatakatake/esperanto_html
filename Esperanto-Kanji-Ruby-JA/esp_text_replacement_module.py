@@ -342,8 +342,29 @@ _I_STEM_FORMS = {
 _I_STEM_WORD = re.compile(
     r"(?<![\w@%'’])(" + '|'.join(_I_STEM_FORMS) + r")(?![\w@%'’])"
 )
+# Longer rules for sit (nuthatch), sat and saten can consume the end of
+# a passive participle of las. Reuse the existing las/it and las/at entries.
+_LAS_PARTICIPLES = {
+    form: (stem, suffix, case)
+    for stem, suffixes in (
+        ('lasit', ('an', 'aj', 'ajn', 'en', 'on', 'oj', 'ojn')),
+        ('lasat', ('', 'a', 'an', 'aj', 'ajn', 'e', 'en', 'o', 'on', 'oj', 'ojn')),
+    )
+    for suffix in suffixes
+    for case, form in enumerate((stem + suffix, (stem + suffix).capitalize(),
+                                 (stem + suffix).upper()))
+}
+_LAS_PARTICIPLE_WORD = re.compile(
+    r"(?<![\w@%'’-])(" + '|'.join(
+        word for word, (stem, suffix, _) in _LAS_PARTICIPLES.items()
+        if suffix in ('aj', 'ajn', 'oj', 'ojn', 'on') or
+        (stem == 'lasat' and suffix in ('an', 'en'))
+    ) + r")(?![\w@%'’-])"
+)
+_LAS_MARKED = {word: entry for word, entry in _LAS_PARTICIPLES.items()
+               if word.lower() not in ('lasitoj', 'lasitojn')}
 _NORMAL_WORD_FORMS = {**_REVIEWED_WORD_FORMS, **_PEC_ADJECTIVES, **_SOMATERI_FORMS, **_ANTIFON_FORMS,
-                      **_VENADO_DUCK_FORMS, **_I_STEM_FORMS}
+                      **_VENADO_DUCK_FORMS, **_I_STEM_FORMS, **_LAS_PARTICIPLES}
 
 # In safrankolor, afrank and or can otherwise win before safran and kolor.
 # Longer ordinary endings already resolve correctly and keep their normal
@@ -1271,6 +1292,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     reviewed.update(_reviewed_corpus_renderings(payloads, local_rules, global_rules, reviewed_local_decompositions))
     if reviewed_local_decompositions and assignment_edition == 'current':
         reviewed.update(_explicit_canonical_renderings(payloads, format_type))
+        reviewed.update(_reviewed_word_renderings(payloads, global_rules, True, forms=_LAS_MARKED))
         reviewed.update(_current_compound_renderings(payloads, local_rules))
         if compounds:
             reviewed.update(_duck_fir_renderings(payloads, local_rules, format_type))
@@ -1290,6 +1312,9 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         text, matches, _marker_tokens(local_tokens, '@', source, used), render_local, overrides,
     )
     normal_matches = list(_REVIEWED_NORMAL_PATTERN.finditer(text)) if reviewed_local_decompositions else []
+    if reviewed_local_decompositions and assignment_edition == 'current' and 'las' in text.lower():
+        normal_matches.extend(_LAS_PARTICIPLE_WORD.finditer(text))
+        normal_matches.sort(key=lambda match: match.start())
     if reviewed_local_decompositions and assignment_edition == 'current' and 'pecaj' in text.lower():
         normal_matches.extend(_PEC_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
@@ -1499,6 +1524,45 @@ def create_replacements_list_for_localized_replacement(text, placeholders: List[
 # 5) メインの複合文字列(漢字)置換関数
 # ================================
 
+
+# Keep full dictionary explanations for lookup. Only the bundled current
+# phonetic ruby uses the reviewed shorter wording; match the exact sense.
+from functools import lru_cache as _ruby_cache
+
+_RUBY_PAIR = re.compile(r"<ruby>((?:[^<]|<br>)+)<rt\b[^>]*>((?:[^<]|<br>)+)</rt></ruby>")
+
+
+@_ruby_cache(maxsize=1)
+def _brief_ruby_notes():
+    data = Path(__file__).resolve().parent / "app_data"
+    return json.loads((data / "brief_ruby_notes.json").read_text("utf-8"))
+
+
+@_ruby_cache(maxsize=1)
+def _brief_ruby_formatter():
+    import importlib.util
+
+    app = Path(__file__).resolve().parent
+    spec = importlib.util.spec_from_file_location(
+        "_brief_formatter", app / "esp_replacement_json_make_module.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    widths = json.loads((app / "app_data/char_widths.json").read_text("utf-8"))
+    return module.output_format, widths
+
+
+def _brief_ruby(match):
+    base, note = (s.replace("<br>", "") for s in match.groups())
+    if len(note) <= 3 * sum(ch.isalpha() for ch in base):
+        return match[0]
+    choices = _brief_ruby_notes().get(base.lower(), {})
+    short = choices.get(note)
+    if short is None:
+        return match[0]
+    formatter, widths = _brief_ruby_formatter()
+    return formatter(base, short, "HTML格式_Ruby文字_大小调整", widths)
+
+
 def orchestrate_comprehensive_esperanto_text_replacement(
     text, 
     placeholders_for_skipping_replacements: List[str], 
@@ -1670,6 +1734,9 @@ def orchestrate_comprehensive_esperanto_text_replacement(
     # inside protected text or unrelated occurrences of the same payload.
     for token, rendered in localized_parts:
         text = text.replace(token, rendered)
+    if (reviewed_local_decompositions and assignment_edition == "current"
+            and format_type == "HTML格式_Ruby文字_大小调整" and "<ruby>" in text):
+        text = _RUBY_PAIR.sub(_brief_ruby, text)
     for token, original in intact_parts:
         text = text.replace(token, original)
     # 行頭番兵の除去(仮想スペースごと)
