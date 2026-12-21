@@ -462,6 +462,7 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"sparti|cercid|delonik|eritren|kolute|sofor|(?:mal)?simpati(?:ant)?|"
     r"koturn|pronom|unison|cinamom|agrikultur(?:ist)?|anagir|sarak|robini|nikte|otus|noktu|"
     r"(?:orel|tur|tufo|neĝo|negxo)strig|strig(?:ed|oform)?|"
+    r"kondor|katart(?:ed)?|"
     r"formiat|formiil|tonk|elektrodinamism|neologism(?:em(?:ul)?)?|"
     r"aŭstralopitek|auxstralopitek|heve|sfingo?lipid|"
     r"kopaiv(?:arb|uj)?|spam(?:ist)?|"
@@ -1402,6 +1403,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                           r"@\1@\2", text, flags=re.I)
             # Preserve the family and order readings when just
             # the root was marked. Adjacent explicit markers stay independent.
+            text = re.sub(r"(?<![\w@%'’])@(katart)@(ed)(?=(?:[ao]j?n?|en?)(?![\w@%'’]))",
+                          r"@\1\2@", text, flags=re.I)
             text = re.sub(r"(?<![\w@%'’])@(strig)@(ed|oform)(?=[ao]j?n?(?![\w@%'’]))",
                           r"@\1\2@", text, flags=re.I)
             # Keep the explicit boundary in @kopaiv@ujo and mark uj separately.
