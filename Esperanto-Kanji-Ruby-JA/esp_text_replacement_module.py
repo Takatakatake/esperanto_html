@@ -462,6 +462,8 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"sparti|cercid|delonik|eritren|kolute|sofor|(?:mal)?simpati(?:ant)?|"
     r"koturn|pronom|unison|cinamom|agrikultur(?:ist)?|anagir|sarak|robini|nikte|otus|noktu|"
     r"(?:orel|tur|tufo|neĝo|negxo)strig|strig(?:ed|oform)?|"
+    r"formiat|formiil|tonk|elektrodinamism|neologism(?:em(?:ul)?)?|"
+    r"aŭstralopitek|auxstralopitek|heve|sfingo?lipid|"
     r"kopaiv(?:arb|uj)?|spam(?:ist)?|"
     r"dimetoksi|dron|ekinozo|karafic|karafit|klavikord|metan|"
     r"mezosaŭr|mezozo|neornit|nukleosom|oestrogen|ombropolarimetr|pterosaŭr|"
@@ -1480,6 +1482,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             exact_forms |= {'antifon', 'Antifon', 'ANTIFON', 'ekologi', 'Ekologi', 'EKOLOGI'}
             # @antibiotik@ requires the whole-word gloss, not an + tibi + o + tik.
             exact_forms |= {'antibiotik', 'Antibiotik', 'ANTIBIOTIK'}
+            # Keep the chemistry reading and the connecting o of sfing/o/lipid.
+            exact_forms |= {'sfingolipid', 'Sfingolipid', 'SFINGOLIPID'}
             exact_forms |= {'kuriterapi', 'Kuriterapi', 'KURITERAPI'}
             # Read anti/nomi and anti/prot/on with the same glosses as ordinary words.
             exact_forms |= {'antinomi', 'Antinomi', 'ANTINOMI',
@@ -1507,6 +1511,15 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         if format_type == 'HTML格式_Ruby文字_大小调整':
             reviewed.update(_current_sugar_renderings(payloads, global_rules))
             reviewed.update(_current_exam_renderings(payloads, global_rules))
+            # The annotated noun has the correct personal suffix -ul-.
+            # A greedy lookup can otherwise select mul (mule).
+            nouns = {root: root + ('O' if root.isupper() else 'o')
+                     for root in payloads if root.lower() == 'neologismemul'}
+            if nouns:
+                forms = set(nouns.values())
+                full = _finalized_global_renderings_for_exact_matches(forms, global_rules, forms)
+                reviewed.update({root: full[noun][:-1] for root, noun in nouns.items()
+                                 if noun in full and full[noun].endswith(noun[-1])})
             reviewed.update({stem: _medical_ruby(stem, _MEDICAL_STEMS[stem.lower()])
                              for stem in payloads if stem.lower() in _MEDICAL_STEMS})
             reviewed.update(_current_particle_glosses(payloads, global_rules))
