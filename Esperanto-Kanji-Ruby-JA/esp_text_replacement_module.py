@@ -1234,7 +1234,181 @@ def _expand_chemical_marks(text, matches):
 _BUT_WORD = re.compile(r"(?<![\w@%’'-])((?:@?izo)?@?but[a-z@]{0,24})(?![\w@%’'-])", re.I)
 _BUT_FORM = re.compile(r"(but(?:ilhidroksi(?:anizol|toluen)|adien|anon|anol|an|en|in|il)?|izobutanol)([oa]j?n?)", re.I)
 _BHUTANESE = re.compile(r"(?:@?butan@?@?an@?[ao]j?n?@?|@butanan@[ao]j?n?)", re.I)
+# Unlike the isolated chemical adjective butana, these noun phrases are
+# geographic. Require agreement and stay on one line, outside @ / % spans.
+_BHUTAN_ADJECTIVE_CONTEXT = re.compile(
+    r"butana(?P<ending>j?n?)[ \t]+(?:lingv|kultur|dom|(?:kampara(?P=ending)[ \t]+)?vilaĝ)"
+    r"o(?P=ending)(?![\w@%’'-])", re.I)
 _BUTYL_CONTEXT = re.compile(r"[ \t]+(?:klorid|acetat|alkohol)oj?n?(?![\w@%’'-])", re.I)
+
+
+# Verified ordinary spellings. The final item is the literal inflection.
+# Reuse existing @...@ decisions without widening their scope in fixed editions.
+_KYOTO_PARTS = {
+    'amas': ('amas', ''),
+    'antaŭeko': _REVIEWED_CORPUS_LOCAL_PARTS['antaŭeko'],
+    'aperdato': _REVIEWED_CORPUS_LOCAL_PARTS['aperdato'],
+    'apo': ('ap', 'o'),
+    'aristokratino': _REVIEWED_CORPUS_LOCAL_PARTS['aristokratino'],
+    'aristotelanojn': ('aristotel', 'an', 'ojn'),
+    'armeecigitaj': ('arme', 'ec', 'ig', 'it', 'aj'),
+    'arĥontojn': ('arĥont', 'ojn'),
+    'atestantojn': ('atest', 'ant', 'ojn'),
+    'atestintojn': ('atest', 'int', 'ojn'),
+    'azudo': ('azud', 'o'),
+    'aŭskultovizitoj': ('aŭskult', 'o', 'vizit', 'oj'),
+    'aŭskultovizitojn': ('aŭskult', 'o', 'vizit', 'ojn'),
+    'aŭskultoviziton': _REVIEWED_CORPUS_LOCAL_PARTS['aŭskultoviziton'],
+    'birdovo': ('bird', 'ov', 'o'),
+    'dekstremuloj': _REVIEWED_CORPUS_LOCAL_PARTS['dekstremuloj'],
+    'direktiĝantan': ('direkt', 'iĝ', 'ant', 'an'),
+    'domajno': ('domajn', 'o'),
+    'ekskursanoj': ('ekskurs', 'an', 'oj'),
+    'eksonima': ('eksonim', 'a'),
+    'eksonimon': ('eksonim', 'on'),
+    'ekstermovadaj': _REVIEWED_CORPUS_LOCAL_PARTS['ekstermovadaj'],
+    'emoĝia': ('emoĝi', 'a'),
+    'emoĝio': ('emoĝi', 'o'),
+    'emoĝioj': ('emoĝi', 'oj'),
+    'emoĝiojn': ('emoĝi', 'ojn'),
+    'emoĝion': ('emoĝi', 'on'),
+    'fantomaĵoj': ('fantom', 'aĵ', 'oj'),
+    'filozofiajn': ('filozofi', 'ajn'),
+    'filozofion': _REVIEWED_CORPUS_LOCAL_PARTS['filozofion'],
+    'frititaĵoj': ('frit', 'it', 'aĵ', 'oj'),
+    'glurizajn': ('glu', 'riz', 'ajn'),
+    'gvidendaj': ('gvid', 'end', 'aj'),
+    'interetna': ('inter', 'etn', 'a'),
+    'interetnaj': ('inter', 'etn', 'aj'),
+    'japanino': ('japan', 'in', 'o'),
+    'karaokejo': ('karaok', 'ej', 'o'),
+    'kodaro': ('kod', 'ar', 'o'),
+    'koleginoj': _REVIEWED_CORPUS_LOCAL_PARTS['koleginoj'],
+    'konilon': _REVIEWED_CORPUS_LOCAL_PARTS['konilon'],
+    'kontraŭkvirecon': ('kontraŭ', 'kvir', 'ec', 'on'),
+    'koree': ('kore', 'e'),
+    'korelingvaj': ('kore', 'lingv', 'aj'),
+    'korelingvajn': _REVIEWED_CORPUS_LOCAL_PARTS['korelingvajn'],
+    'landaron': _REVIEWED_CORPUS_LOCAL_PARTS['landaron'],
+    'malfidinda': _REVIEWED_CORPUS_LOCAL_PARTS['malfidinda'],
+    'manĉoŭkuan': ('manĉoŭku', 'an'),
+    'multeco': ('mult', 'ec', 'o'),
+    'nemateriala': ('ne', 'material', 'a'),
+    'numeraro': ('numer', 'ar', 'o'),
+    'opoziciaj': ('opozici', 'aj'),
+    'opoziciajn': ('opozici', 'ajn'),
+    'paelon': ('pael', 'on'),
+    'personnomojn': ('person', 'nom', 'ojn'),
+    'pikeco': ('pik', 'ec', 'o'),
+    'pitagoranojn': ('pitagor', 'an', 'ojn'),
+    'platonistojn': ('platon', 'ist', 'ojn'),
+    'plijariĝi': ('pli', 'jar', 'iĝ', 'i'),
+    'plurkulturismo': ('plur', 'kultur', 'ism', 'o'),
+    'postenakirado': ('posten', 'akir', 'ad', 'o'),
+    'postenakirajn': ('posten', 'akir', 'ajn'),
+    'povantaj': ('pov', 'ant', 'aj'),
+    'protagonisma': ('protagonism', 'a'),
+    'puregan': ('pur', 'eg', 'an'),
+    'realigilo': ('real', 'ig', 'il', 'o'),
+    'regularojn': _REVIEWED_CORPUS_LOCAL_PARTS['regularojn'],
+    'rin': ('ri', 'n'),
+    'rubo': ('rub', 'o'),
+    'saĝega': ('saĝ', 'eg', 'a'),
+    'sendeteneco': ('sen', 'de', 'ten', 'ec', 'o'),
+    'sidnejano': ('sidnej', 'an', 'o'),
+    'skanaĵoj': _REVIEWED_CORPUS_LOCAL_PARTS['skanaĵoj'],
+    'spioniloj': ('spion', 'il', 'oj'),
+    'teamanojn': _REVIEWED_CORPUS_LOCAL_PARTS['teamanojn'],
+    'teknomuziko': ('tekno', 'muzik', 'o'),
+    'tradukteamanojn': _REVIEWED_CORPUS_LOCAL_PARTS['tradukteamanojn'],
+    'valencianoj': ('valenci', 'an', 'oj'),
+    'videbleco': _REVIEWED_CORPUS_LOCAL_PARTS['videbleco'],
+    'vortuzon': _REVIEWED_CORPUS_LOCAL_PARTS['vortuzon'],
+    'ŝtateco': ('ŝtat', 'ec', 'o'),
+}
+# Unassigned roots retain their spelling. These glosses are local to the
+# listed forms and never give a new kanji to a name or a loanword.
+_KYOTO_GLOSSES = {
+    'ap': 'アプリ',
+    'arĥont': 'アルコン職',
+    'azud': '取水堰',
+    'domajn': '領域',
+    'eksonim': '外名',
+    'emoĝi': '絵文字',
+    'karaok': 'カラオケ',
+    'kvir': 'クィア',
+    'manĉoŭku': '満洲国',
+    'pael': 'パエリア',
+    'protagonism': '主導的関与',
+    'ri': '中性三人称',
+    'tekno': 'テクノ',
+}
+# Preserve the running-text annotations where the original boundary
+# was already correct. Localized @root@ meanings can be different.
+_KYOTO_KEPT = {
+    'ad': '継続',
+    'ant': '能動継続',
+    'antaŭ': '前に',
+    'ar': '群',
+    'frit': '揚げる',
+    'int': '能動完了',
+    'inter': '間に',
+    'kontraŭ': '反対して;抗-',
+    'mult': '多い',
+    'pik': '刺す',
+    'posten': '持ち場',
+    'saĝ': '賢い',
+    'sen': 'なしで',
+    'traduk': '翻訳する',
+    'vid': '見る',
+    'vizit': '訪問する',
+    'vort': '語',
+}
+_KYOTO_CONTEXT = {
+    ('kodaro', 'kod'): 'コード',
+    ('plurkulturismo', 'kultur'): '文化',
+    ('rubo', 'rub'): 'ごみ・瓦礫',
+    ('nemateriala', 'material'): '物質的な',
+    ('glurizajn', 'glu'): '粘着・糊',
+}
+_KYOTO_TOKEN = re.compile(r"(?<![\w@%])(" + "|".join(map(re.escape, _KYOTO_PARTS)) + r")(?:(?![\w@%])|(?=\d{1,3}\.))")
+
+
+def _kyoto_words(text, local_rules, format_type):
+    # A following footnote (one to three digits and a period) is outside the word.
+    # Only unmarked, complete words. Do not change am + as, nasal rin,
+    # or ordinary rubo when resolving a specific compound or pronoun.
+    matches = []
+    for match in _KYOTO_TOKEN.finditer(text):
+        word = match[1]
+        if word == 'amas' and not re.match(r'-movado(?!\w)', text[match.end():match.end()+8]):
+            continue
+        if word == 'rubo' and not re.match(r'-reciklejoj?n?(?!\w)', text[match.end():match.end()+13]):
+            continue
+        if word == 'rin' and not re.search(r'\b\w+(?:as|is|os|us)[ \t]+$', text[max(0, match.start()-48):match.start()]):
+            continue
+        matches.append(match)
+    if not matches:
+        return [], {}
+    selected = {m[1] for m in matches}
+    needed = {part for word in selected for part in _KYOTO_PARTS[word][:-1]}
+    atoms = {old: new for old, new, _ in local_rules if old in needed}
+    gloss = format_type == 'HTML格式_Ruby文字_大小调整'
+    rendered = {}
+    for word in selected:
+        parts = _KYOTO_PARTS[word]
+        pieces = []
+        for part in parts[:-1]:
+            note = _KYOTO_CONTEXT.get((word, part), _KYOTO_GLOSSES.get(part, _KYOTO_KEPT.get(part)))
+            if gloss and note:
+                formatter, widths = _brief_ruby_formatter()
+                pieces.append(formatter(part, note, format_type, widths))
+            elif part in _REVIEWED_CORPUS_LITERALS:
+                pieces.append(part)
+            else:
+                pieces.append(atoms.get(part, part))
+        rendered[word] = ''.join(pieces) + parts[-1]
+    return matches, rendered
 
 
 def _butyl_adjective(word, gloss, format_type):
@@ -1269,8 +1443,9 @@ def _but_forms(text, global_rules, format_type, marks=None):
             if src.count('@') != 2 and not re.fullmatch(r'(?:@but@@il@|@butan@@an@)[ao]j?n?', src, re.I):
                 continue
             marked = parts[0][1].lower()
-        # Match the capitalized country only, and respect explicit splits.
-        if (word[0].isupper() and _BHUTANESE.fullmatch(src)
+        # The demonym has a second -an-. Keep marked lowercase forms
+        # under the user's explicit decomposition and gloss rules.
+        if ((word[0].isupper() or not marked) and _BHUTANESE.fullmatch(src)
                 and marked in ('', 'butan', 'butanan', 'an', word.lower())):
             residents.append((token, word))
             continue
@@ -1300,9 +1475,10 @@ def _but_forms(text, global_rules, format_type, marks=None):
             elif root == 'butan':
                 # Butano (Bhutan) is a separate dictionary entry. @But@ano
                 # explicitly names the chemical prefix even at sentence start.
-                if stem[0].isupper() and marked != 'but':
+                if ((stem[0].isupper() and marked != 'but') or
+                        (not marked and _BHUTAN_ADJECTIVE_CONTEXT.match(text, token.start()))):
                     if gloss:
-                        anchors[token] = (stem, 0, end)
+                        anchors[token] = (stem if stem[0].isupper() else 'Butan', 0, end)
                     else:
                         forms[token] = word
                 elif gloss:
@@ -1341,8 +1517,8 @@ def _but_forms(text, global_rules, format_type, marks=None):
         for token, (key, cut, suffix) in anchors.items():
             if key in ordinary:
                 rendered = ordinary[key]
-                if key == 'butan' and gloss:
-                    rendered = rendered.replace('>butan<', '>' + token[1].replace('@', '')[:5] + '<', 1)
+                if key in ('butan', 'Butan') and gloss:
+                    rendered = rendered.replace('>' + key + '<', '>' + token[1].replace('@', '')[:5] + '<', 1)
                 forms[token] = rendered[:len(rendered) - cut] + suffix
     return forms
 
@@ -1671,6 +1847,12 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                                 for m in terms})
         normal_matches.extend(terms)
         normal_matches.sort(key=lambda match: match.start())
+    if reviewed_local_decompositions and assignment_edition == 'current':
+        found, rendered = _kyoto_words(text, local_rules, format_type)
+        if found:
+            compounds_found.update(rendered)
+            normal_matches.extend(found)
+            normal_matches.sort(key=lambda m: m.start())
     but_positions = {}
     if reviewed_local_decompositions and assignment_edition == 'current' and 'but' in text.lower():
         selected = _but_forms(text, global_rules, format_type)
@@ -1861,6 +2043,108 @@ def _brief_ruby(match):
     return formatter(base, short, "HTML格式_Ruby文字_大小调整", widths)
 
 
+
+# Recover only the spellings of stranded pure words before placeholders
+# lose their readings. Padded spaces mark real boundaries. Protected %...%,
+# @...@, explicit senses, digits and foreign letters cannot match this shape.
+_PURE_PH = re.compile(r"\$!*[A-Za-z0-9_]+\$")
+_PURE_CONSONANT = "b-df-hj-np-tv-zĉĝĥĵŝŭB-DF-HJ-NP-TV-ZĈĜĤĴŜŬ"
+_PURE_STRANDED = re.compile(
+    rf"(?<= )[{_PURE_CONSONANT}]?{_PURE_PH.pattern}"
+    rf"(?:{_PURE_PH.pattern}|[a-zĉĝĥĵŝŭA-ZĈĜĤĴŜŬ])*(?= )"
+)
+
+
+def _repair_stranded_pure(text, origins):
+    candidates = {}
+    for match in _PURE_STRANDED.finditer(text):
+        token = match[0]
+        if token in candidates:
+            continue
+        first = _PURE_PH.search(token)
+        key, value = origins.get(first[0], ("", ""))
+        # Either the first consonant was left outside the replacement, or
+        # the matched dictionary rule itself stranded that consonant.
+        lead = token[:first.start()]
+        if not re.match(rf"[{_PURE_CONSONANT}][\u3400-\u9fff]", lead + value):
+            continue
+        if (lead + key)[:1] != (lead + value)[:1] or re.search(r"\$9\d{6}\$", token):
+            continue  # preserve explicit and reviewed rules
+        tail = ""
+        if key.endswith("-") and value.endswith("-"):
+            # A prefix rule can consume the separator (e.g. re- in Pre-war).
+            word = lead + key[:-1]
+            tail = "-" + token[first.end():]
+        else:
+            word = _PURE_PH.sub(lambda ph: origins.get(ph[0], ("?",))[0], token)
+        # Keep the ordinary word sen + e even when its first consonant looks isolated.
+        if word.lower() == "sene" or not re.fullmatch(r"[a-zĉĝĥĵŝŭA-ZĈĜĤĴŜŬ]{3,30}", word):
+            continue
+        candidates[token] = (word, tail)
+    if not candidates:
+        return text
+
+    # A mixed Latin/kanji base, or a line break inside the reading, does
+    # not produce a usable spelling for the HTML detector. Check the actual
+    # atom and case in the matched rule; do not guess from a glyph alone.
+    try:
+        from esp_deployed_overlay import current_overlay
+        app = Path(__file__).resolve().parent
+        overlay = current_overlay(app)
+        data = str(app / "app_data")
+        atoms = overlay._build_root_dict(data, overlay.KANJI_CSV, overlay.KANJI_FMT)
+        render = overlay._replacement_helper().output_format
+        widths = json.loads((app / "app_data" / "char_widths.json").read_text(encoding="utf-8"))
+    except (ImportError, OSError, ValueError, KeyError):
+        return text
+
+    def readable(token):
+        for ph in _PURE_PH.finditer(token):
+            old, new = origins.get(ph[0], ("", ""))
+            for end in range(len(old), 1, -1):
+                ruby = atoms.get(old[:end].lower())
+                if not ruby:
+                    continue
+                base = ruby.partition("<rt")[0].removeprefix("<ruby>")
+                if old[:end].isupper():
+                    base = base.upper()
+                if base and new.startswith(base):
+                    if re.search(r"[A-Za-z]", base) or "<br>" in render(old[:end], base, overlay.KANJI_FMT, widths):
+                        return False
+                    break
+        return True
+
+    candidates = {k: v for k, v in candidates.items() if readable(k)}
+    corrections = {}
+    # Mirror the spelling variants and ordering of the HTML auto-overlay.
+    # Change only occurrences with the verified defect, never a substring.
+    for word in sorted({w for w, _ in candidates.values()}):
+        try:
+            decomp = overlay.autofix_decomp(word, data, "current")
+            if not decomp or decomp.replace("/", "").lower() != word.lower():
+                continue
+            for surface, html in overlay.build_correction(decomp, data, "current")["kanji"]:
+                bare = re.sub(r"<rt[^>]*>.*?</rt>", "", html, flags=re.S | re.I)
+                corrections.setdefault(surface, re.sub(r"</?ruby>", "", bare, flags=re.I))
+        except (ImportError, OSError, ValueError, KeyError):
+            continue
+
+    def repair(match):
+        word, tail = candidates.get(match[0], ("", ""))
+        fixed = corrections.get(word)
+        if not fixed:
+            return match[0]
+        # Do not turn a surviving grammatical ending into a new glyph.
+        # These suffixes also have independent entries in the root table.
+        before = _PURE_PH.sub(lambda ph: origins.get(ph[0], ("", ""))[1], match[0])
+        for ending in ("ajn", "an", "on", "en"):
+            if before.lower().endswith(ending) and not fixed.lower().endswith(ending):
+                return match[0]
+        return fixed + tail
+
+    return _PURE_STRANDED.sub(repair, text)
+
+
 def orchestrate_comprehensive_esperanto_text_replacement(
     text, 
     placeholders_for_skipping_replacements: List[str], 
@@ -1971,7 +2255,10 @@ def orchestrate_comprehensive_esperanto_text_replacement(
                 )
                 _pgc[_cache_key] = _v
             _pmap[_o] = _v
-    def _remember_global_replacement(placeholder, new):
+    _pure_origins = ({} if reviewed_local_decompositions and assignment_edition == "current"
+                     and format_type == "替换后文字列のみ(仅)保留(简单替换)" else None)
+
+    def _remember_global_replacement(placeholder, new, old):
         # Boundary spaces are structural and may be consumed by a later
         # punctuation/component rule.  The $...$ core is globally unique, so
         # restore that stable token and leave any surviving outer spaces in
@@ -1982,6 +2269,8 @@ def orchestrate_comprehensive_esperanto_text_replacement(
         if prior is not None and prior != replacement:
             raise ValueError(f"conflicting global placeholder core: {core!r}")
         valid_replacements[core] = replacement
+        if _pure_origins is not None:
+            _pure_origins[core] = (old.strip(" "), replacement)
 
     for old, new, placeholder in replacements_final_list:
         if old in text:
@@ -1990,14 +2279,14 @@ def orchestrate_comprehensive_esperanto_text_replacement(
             # A second pass covers neighboring equal words sharing one space.
             if old.startswith(' ') and old.endswith(' ') and old not in placeholder:
                 text = text.replace(old, placeholder)
-            _remember_global_replacement(placeholder, new)
+            _remember_global_replacement(placeholder, new, old)
         else:
             _p_old = _pmap.get(old)
             if _p_old is not None and _p_old in text:
                 text = text.replace(_p_old, placeholder)
                 if old.startswith(' ') and old.endswith(' ') and _p_old not in placeholder:
                     text = text.replace(_p_old, placeholder)
-                _remember_global_replacement(placeholder, new)
+                _remember_global_replacement(placeholder, new, old)
     # 6) 2文字語根の置換。Placeholderに隣接した2文字語根のみ置換する設計(202412)。
     #    通常置換のプレースホルダーを境界として、未処理の短語根を順に拾う。
     #    通常置換で既に確定した分解はここでは変更しない。
@@ -2015,6 +2304,9 @@ def orchestrate_comprehensive_esperanto_text_replacement(
                       else _mk + placeholder + _mk)
                 text = text.replace(old, ph)
                 _d[ph] = new
+                if _pure_origins is not None:
+                    # An edge $ belongs to the adjacent token in a 2-letter rule.
+                    _pure_origins["$" + ph.strip(" $") + "$"] = (old.strip(" $"), new.strip(" $"))
         if not _d:
             break
         two_char_rounds.append(_d)
@@ -2023,6 +2315,8 @@ def orchestrate_comprehensive_esperanto_text_replacement(
     # print(text)# ⇑ここまでがplaceholderによる置換作業。以降⇓は、placeholderを置換後の文字列に置き換える作業。
 
     # 7) ここからplaceholderを最終的な文字列に復元していく(後のラウンドから=挿入の逆順がポイント)
+    if _pure_origins:
+        text = _repair_stranded_pure(text, _pure_origins)
     for _d in reversed(two_char_rounds):
         for placeholder, new in reversed(_d.items()):
             text = text.replace(placeholder, new)
