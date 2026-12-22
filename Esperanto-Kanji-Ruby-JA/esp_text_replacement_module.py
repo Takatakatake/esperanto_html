@@ -1606,18 +1606,135 @@ _NOUN_PARADIGMS = {
     'meningit': (('meningit',), '', ''),
     'nitrat': (('nitrat',), '', ''),
 }
+_NOUN_MARKED = {
+    stem + suffix: stem for stem in _NOUN_PARADIGMS
+    for suffix in ('', 'o', 'on', 'oj', 'ojn')
+}
+# Ordinary words only. Never override an explicit boundary based on a
+# generated plural. In particular, keep the deliberate arog/ant/aĵ reading.
+_NOUN_PARADIGMS.update({
+    'agmanier': (('ag', 'manier'), 'ojn', 'ojn'),
+    'akuzant': (('akuz', 'ant'), 'ojn', 'on oj ojn'),
+    'alikonstruad': (('ali', 'konstru', 'ad'), '', 'on'),
+    'anarkist': (('anark', 'ist'), 'ojn', 'ojn'),
+    'aplikad': (('aplik', 'ad'), 'ojn', 'on oj ojn'),
+    'aseptik': (('aseptik',), 'on oj ojn', ''),
+    'atomism': (('atom', 'ism'), 'on oj ojn', 'on oj ojn'),
+    'aĉetumad': (('aĉet', 'um', 'ad'), '', 'on oj ojn'),
+    'aŭtorin': (('aŭtor', 'in'), '', 'ojn'),
+    'barok': (('barok',), 'ojn', ''),
+    'biciklad': (('bicikl', 'ad'), '', 'on oj ojn'),
+    'brigadan': (('brigad', 'an'), 'oj ojn', 'on oj ojn'),
+    'diskriminaciad': (('diskriminaci', 'ad'), '', 'on'),
+    'eljapanigad': (('el', 'japan', 'ig', 'ad'), '', 'on'),
+    'etnolog': (('etno', 'log'), 'ojn', 'o on oj ojn'),
+    'filmdirektor': (('film', 'direktor'), '', 'ojn'),
+    'frandaĵ': (('frand', 'aĵ'), 'on oj ojn', 'on oj ojn'),
+    'granddukuj': (('grand', 'duk', 'uj'), 'on', 'o on oj ojn'),
+    'gvidist': (('gvid', 'ist'), 'ojn', 'ojn'),
+    'helpad': (('help', 'ad'), 'ojn', 'ojn'),
+    'helpint': (('help', 'int'), 'ojn', 'ojn'),
+    'informad': (('inform', 'ad'), 'ojn', 'ojn'),
+    'interagad': (('inter', 'ag', 'ad'), '', 'on'),
+    'inventaĵ': (('invent', 'aĵ'), 'ojn', 'ojn'),
+    'klaŭstr': (('klaŭstr',), '', 'ojn'),
+    'kokinej': (('kok', 'in', 'ej'), 'ojn', 'ojn'),
+    'konservil': (('konserv', 'il'), 'on oj ojn', 'on oj ojn'),
+    'kontaktad': (('kontakt', 'ad'), '', 'on'),
+    'krokodilad': (('krokodil', 'ad'), '', 'o on oj ojn'),
+    'laboreg': (('labor', 'eg'), '', 'on'),
+    'laborferiad': (('labor', 'feri', 'ad'), 'on oj ojn', 'on oj ojn'),
+    'maldikulet': (('mal', 'dik', 'ul', 'et'), 'on', 'on'),
+    'malutil': (('mal', 'util'), 'ojn', 'ojn'),
+    'mastrad': (('mastr', 'ad'), 'ojn', 'ojn'),
+    'oksidad': (('oksid', 'ad'), 'ojn', 'on oj ojn'),
+    'plibonigad': (('pli', 'bon', 'ig', 'ad'), '', 'on'),
+    'prenad': (('pren', 'ad'), 'ojn', 'ojn'),
+    'radioeter': (('radio', 'eter'), 'on oj ojn', 'on oj ojn'),
+    'raportad': (('raport', 'ad'), 'ojn', 'ojn'),
+    'samkluban': (('sam', 'klub', 'an'), 'oj ojn', 'on oj ojn'),
+    'samlokan': (('sam', 'lok', 'an'), 'on oj ojn', 'on oj ojn'),
+    'selekt': (('selekt',), 'on', 'on'),
+    'senhav': (('sen', 'hav'), 'on', 'on'),
+    'severec': (('sever', 'ec'), 'ojn', 'ojn'),
+    'singapuran': (('singapur', 'an'), 'oj ojn', 'on oj ojn'),
+    'sinmortig': (('sin', 'mort', 'ig'), 'ojn', ''),
+    'sinprezent': (('sin', 'prezent'), 'ojn', ''),
+    'taksant': (('taks', 'ant'), '', 'ojn'),
+    'tegmentet': (('tegment', 'et'), 'on', 'on'),
+    'telefonint': (('telefon', 'int'), 'on oj ojn', ''),
+    'tibetolog': (('tibetolog',), '', 'on oj ojn'),
+    'trair': (('tra', 'ir'), 'ojn', 'ojn'),
+    'transportad': (('trans', 'port', 'ad'), '', 'on'),
+    'urologi': (('uro', 'logi'), '', 'ojn'),
+    'venig': (('ven', 'ig'), 'on oj ojn', 'on oj ojn'),
+    'verkant': (('verk', 'ant'), 'ojn', ''),
+    'vorem': (('vor', 'em'), 'ojn', 'ojn'),
+    'ĉefurban': (('ĉef', 'urb', 'an'), 'oj ojn', 'on oj ojn'),
+    'ĉevalet': (('ĉeval', 'et'), 'ojn', 'ojn'),
+    'ĉiĉeronad': (('ĉiĉeron', 'ad'), '', 'on'),
+    'ŝparkont': (('ŝpar', 'kont'), '', 'ojn'),
+})
+# The glosses group these differently. Preserve connecting o and the
+# reflexive accusative n, and keep the existing tele + fon identifiers.
+_NOUN_HAN_PARTS = {
+    'etnolog': ('etn', 'o', 'log'),
+    'sinmortig': ('si', 'n', 'mort', 'ig'),
+    'sinprezent': ('si', 'n', 'prezent'),
+    'telefonint': ('tele', 'fon', 'int'),
+}
 _NOUN_ORDINARY = {
     stem + ending: stem
     for stem, (_, kanji, glosses) in _NOUN_PARADIGMS.items()
     for ending in (kanji + ' ' + glosses).split()
 }
-_NOUN_MARKED = {
-    stem + suffix: stem for stem in _NOUN_PARADIGMS
-    for suffix in ('', 'o', 'on', 'oj', 'ojn')
-}
 _SAM_CLASSMATE = re.compile(r"(?<![\w@%-])(sam-klasanoj?n?)(?![\w@%-])", re.I)
-_NOUN_LATIN = frozenset(('arab', 'grek', 'salat', 'gotik', 'tereftalat'))
+_NOUN_LATIN = frozenset(('arab', 'grek', 'salat', 'gotik', 'tereftalat',
+                         'barok', 'aseptik', 'radioeter'))
 _NOUN_NOTES = {
+    ('agmanier', 'ag'): '行動',
+    ('akuzant', 'akuz'): '告発する',
+    ('alikonstruad', 'ad'): '継続',
+    ('alikonstruad', 'ali'): 'ほかの',
+    ('alikonstruad', 'konstru'): '建造する',
+    ('aplikad', 'aplik'): '応用する',
+    ('aŭtorin', 'aŭtor'): '著者',
+    ('brigadan', 'brigad'): '旅団',
+    ('diskriminaciad', 'ad'): '継続',
+    ('eljapanigad', 'ad'): '継続',
+    ('etnolog', 'etno'): '民族',
+    ('etnolog', 'log'): '学者',
+    ('frandaĵ', 'frand'): '美味として楽しむ',
+    ('granddukuj', 'uj'): '国',
+    ('gvidist', 'gvid'): '案内する',
+    ('informad', 'inform'): '通報する',
+    ('interagad', 'ad'): '継続',
+    ('interagad', 'ag'): '行動',
+    ('interagad', 'inter'): '間に',
+    ('inventaĵ', 'invent'): '発明する',
+    ('konservil', 'konserv'): '保存する',
+    ('kontaktad', 'ad'): '継続',
+    ('krokodilad', 'ad'): '継続',
+    ('krokodilad', 'krokodil'): '他言語で話す',
+    ('maldikulet', 'dik'): '厚い',
+    ('oksidad', 'oksid'): '酸化物',
+    ('plibonigad', 'ad'): '継続',
+    ('prenad', 'pren'): '手に取る',
+    ('radioeter', 'eter'): '電波',
+    ('radioeter', 'radio'): 'ラジオ',
+    ('raportad', 'raport'): '報告する',
+    ('senhav', 'hav'): '持つ',
+    ('senhav', 'sen'): 'なしで',
+    ('taksant', 'taks'): '評価する',
+    ('tibetolog', 'tibetolog'): 'チベット学者',
+    ('transportad', 'ad'): '継続',
+    ('transportad', 'port'): '持っている',
+    ('transportad', 'trans'): '向こうに',
+    ('ĉefurban', 'urb'): '都市',
+    ('ĉevalet', 'ĉeval'): 'ウマ',
+    ('ĉiĉeronad', 'ad'): '継続',
+    ('ŝparkont', 'kont'): '勘定口座',
+    ('ŝparkont', 'ŝpar'): '節約する',
     ('alfrontad', 'ad'): '継続',
     ('alfrontad', 'al'): '方へ',
     ('ekzekutad', 'ad'): '継続',
@@ -1639,11 +1756,16 @@ def _render_nouns(targets, local_rules, format_type, marked=False):
     if not targets or not (gloss or '汉字替换' in format_type
                            or format_type == '替换后文字列のみ(仅)保留(简单替换)'):
         return {}
-    need = {p for stem in targets.values() for p in _NOUN_PARADIGMS[stem][0]}
+    def parts_for(stem):
+        if not gloss and stem in _NOUN_HAN_PARTS:
+            return _NOUN_HAN_PARTS[stem]
+        return _NOUN_PARADIGMS[stem][0]
+
+    need = {p for stem in targets.values() for p in parts_for(stem)}
     atoms = {k: v for k, v, _ in local_rules if k.lower() in need}
     result = {}
     for word, stem in targets.items():
-        parts = _NOUN_PARADIGMS[stem][0]
+        parts = parts_for(stem)
         chunks = []
         offset = 0
         for root in parts:
@@ -1655,8 +1777,12 @@ def _render_nouns(targets, local_rules, format_type, marked=False):
             if note and (not marked or stem in ('meningit', 'nitrat', 'tereftalat')):
                 formatter, widths = _brief_ruby_formatter()
                 chunks.append(formatter(part, note, format_type, widths))
-            elif not gloss and stem in _NOUN_LATIN:
+            elif not gloss and (stem in _NOUN_LATIN or root in ('o', 'n', 'singapur')):
                 chunks.append(part)
+            elif not gloss and stem == 'telefonint' and root == 'fon':
+                # Telephone uses sound, not the general background sense.
+                formatter, widths = _brief_ruby_formatter()
+                chunks.append(formatter(part, '声ᶠᴼ', format_type, widths))
             elif part in atoms:
                 chunks.append(atoms[part])
             else:
