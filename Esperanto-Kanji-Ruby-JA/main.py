@@ -360,9 +360,11 @@ def convert_submitted_text(
         pass  # 自動補正は任意。失敗しても1パス目の結果をそのまま使う。
 
     # letter_typeに応じて再変換
-    letter_replacer = (_engine._convert_outside_http
-                       if reviewed_local_decompositions and assignment_edition == "current"
-                       else _engine.replace_esperanto_chars)
+    def letter_replacer(value, mapping):
+        if reviewed_local_decompositions and assignment_edition == "current":
+            return _engine._convert_outside_http(value, mapping)
+        return _engine.replace_esperanto_chars(value, mapping)
+
     if letter_type == 'ĉ ĝ ĥ ĵ ŝ ŭ (標準)':
         processed_text = letter_replacer(processed_text, _engine.x_to_circumflex)
         processed_text = letter_replacer(processed_text, _engine.hat_to_circumflex)
