@@ -1498,6 +1498,156 @@ def _kyoto_words(text, local_rules, format_type):
     return matches, rendered
 
 
+# Narrow, whole-word repairs. Ruby glosses and kanji have independent rules:
+# e.g. geologi is already right in kanji, psikanalizist in the gloss list.
+# Do not change the separate, explicitly reviewed pedagog/i and deven readings.
+_INFLECT_BOTH = {
+    'kler': ('on oj ojn', ('kler',)),
+    'atribut': ('on oj ojn', ('atribut',)),
+    'general': ('ojn', ('general',)),
+    'ĝojad': ('ojn', ('ĝoj', 'ad')),
+    'monul': ('on oj ojn', ('mon', 'ul')),
+    'deirig': ('ojn', ('de', 'ir', 'ig')),
+    'malsimetri': ('ojn', ('mal', 'simetri')),
+    'celat': ('on oj ojn', ('cel', 'at')),
+    'realigil': ('on oj', ('real', 'ig', 'il')),
+    'insular': ('ojn', ('insul', 'ar')),
+    'drinkad': ('ojn', ('drink', 'ad')),
+    'rigardad': ('ojn', ('rigard', 'ad')),
+    'komplezet': ('on', ('komplez', 'et')),
+    'trinkad': ('ojn', ('trink', 'ad')),
+}
+_INFLECT_GLOSS = {
+    'silabar': ('ojn', ('silab', 'ar')),
+    'geologi': ('ojn', ('geo', 'logi')),
+    'planŝanĝad': ('on', ('plan', 'ŝanĝ', 'ad')),
+    'kaŝobservad': ('on', ('kaŝ', 'observ', 'ad')),
+    'diskonigad': ('on', ('dis', 'kon', 'ig', 'ad')),
+    'drinkad': ('on oj', ('drink', 'ad')),
+    'reprezentad': ('on', ('re', 'prezent', 'ad')),
+}
+_INFLECT_KANJI = {
+    'psikanalizist': ('on oj ojn', ('psik', 'analiz', 'ist')),
+    'dekokjarul': ('o on oj ojn', ('dek', 'ok', 'jar', 'ul')),
+    'milionfoj': ('e', ('milion', 'foj')),
+    'vicrektorin': ('o on oj ojn', ('vic', 'rektor', 'in')),
+    'benediktanin': ('a aj an ajn', ('benediktan', 'in')),
+    'pollingv': ('a aj an ajn e', ('pol', 'lingv')),
+}
+# Reviewed unassigned forms. For example, manga is not mang + a.
+_KANJI_UNMAPPED = frozenset("""
+manĉura manĉuraj manĉurajn manĉure jutubo jutubon jutuboj jutubojn jutuba jutube\nblogon radarojn rokokon rokokojn mikadojn rubaŝka dojmis dojmos
+papalago papalagon papalagoj papalagojn kampuso kampuson kampusoj kampusojn
+mangao mangaon mangaoj mangaojn rojbos memeo memeon memeoj memeojn
+""".split())
+# Case matters. Protect only attested, independently checked spellings in
+# kanji output. Do not suppress the language-specific notes in gloss mode.
+_KANJI_SPELLINGS = frozenset("""
+Adalberto Adejemi Andrzej Antoni Aragona Arquien Bath Beaufront Berezovka Bisajaso Bletchley
+Boleslao Borovko Budziszyn Bulonja Bulski Cebuo Chopin Cisarua Comenius Couturat Deguĉi
+Doppler Dungguo Duolingo Duolingon Edward Einstein Eroŝenko Gangnam Gemblou Harbina Haĉiooĵi
+Hokkaido Hualjan Hubble Hubei Hukuoka Hukuta Hutabatei Inazoo Instagramo Inuta Iranon Irene
+Itabashi JAMAŬĈI Jacugatake Jamanasi Jetunde Jiamusi Jutubo Kamakuron Kameoka Kanagaŭa
+Karpacz Katederalo Kawasaki Kazimiera Kazimierz Kimoto Kinugasa Kiota Klemens Kolomiec
+Konfucio Kong Konigsberg Konrad Krakova Krebs Kuroita Langtang Leibniz Leonel Lessing Liang
+Linyi Lipovski Ludwika Lusin Manabu Mankiĉi Manĉura Markoviĉ Marshyangdi Martha Masao Mijake
+Mijamoto Mikulicz Milsko Missisipi Mondial Morimoto Mukdena Mukdeno Mutoo Nevers Newton
+Nomra Nurnbergo Odeon Okajama Okajamo Okayama Onisaburo Onisaburoo Ostrogski Otton PASOK
+Petitjean Poznan Prakash Probal Ritsumeikan Robert SERIŜEV SUMII Sakae Sakai Samosierra
+Samuel Sanfrancisko Sapporo Schlossberg Sekaigo Sekelj Selten Sendai Seongnam Seoulo Sergjon
+Seriŝev Shangqiu Sitelenpona Sitelenpono Sitelenponon Sitges Sobiepan Sobieski Soichiro
+Songshan Stalin Stanibor Subirats Sudety Sugihara Sunayama Sunmi Tajvana Takafumi Tamka
+Tianjin Tiavea Tokian Tokipona Tony Trompeter Trump Tryjanowski Urakami Vitsinskij
+Wojtakowski Yanagihara Zhejiang Zoucheng amaziĥa aragona arizona atajala berbera hegelan
+jutuba jutube jutubo litva manĉura manĉuraj manĉurajn manĉure sidneja sitelenponaj tajvan
+tajvanaj tokipona tokiponaj Ĉieko Ŝimei
+""".split())
+_RECHECK_WORD = re.compile(r"(?<![\w@%])([^\W\d_]+)(?:(?![\w@%])|(?=\d{1,3}\.))")
+
+
+def _inflected_parts(*groups):
+    return {stem + ending: parts
+            for group in groups for stem, (endings, parts) in group.items()
+            for ending in endings.split()}
+
+
+_INFLECTED_GLOSSES = _inflected_parts(_INFLECT_BOTH, _INFLECT_GLOSS)
+_INFLECTED_HAN = _inflected_parts(_INFLECT_BOTH, _INFLECT_KANJI)
+
+
+def _reviewed_inflections(text, local_rules, format_type):
+    gloss = format_type == 'HTML格式_Ruby文字_大小调整'
+    if not gloss and '汉字替换' not in format_type and format_type != '替换后文字列のみ(仅)保留(简单替换)':
+        return [], {}
+    rules = _INFLECTED_GLOSSES if gloss else _INFLECTED_HAN
+    matches, selected = [], {}
+    for match in _RECHECK_WORD.finditer(text):
+        word = match[1]
+        key = word.lower()
+        regular = word.islower() or word.istitle() or word.isupper()
+        if not gloss and (word in _KANJI_SPELLINGS or (regular and key in _KANJI_UNMAPPED)):
+            parts = ()
+        elif regular and key in rules:
+            parts = rules[key]
+        elif not gloss and key == 'sendota' and regular:
+            # Keep sen + dot in other contexts, even elsewhere in this line.
+            if not (re.search(r'\bletero[ \t]+$', text[max(0, match.start()-16):match.start()], re.I)
+                    or re.match(r'[ \t]+letero\b', text[match.end():match.end()+16], re.I)):
+                continue
+            parts = ('send', 'ot')
+        elif not gloss and key in ('polo', 'poloj') and regular:
+            # A nationality in a parallel list. Keep the ball game elsewhere.
+            if not re.match(r',[ \t]+germano' + ('j' if key == 'poloj' else '') + r'\b',
+                            text[match.end():match.end()+24], re.I):
+                continue
+            parts = ()
+        else:
+            continue
+        matches.append(match)
+        # Render the original spelling, including titlecase and final -ojn.
+        start = 0
+        segments = []
+        for part in parts:
+            segments.append(word[start:start + len(part)])
+            start += len(part)
+        selected[word] = (segments, word[start:])
+    if not matches:
+        return [], {}
+    needed = {s for segments, _ in selected.values() for s in segments}
+    atoms = {k: v for k, v, _ in local_rules if k in needed}
+    if gloss:
+        # Noun senses, as in their singular forms.
+        noun_notes = {
+            'drink': '飲む',
+            'general': '将軍',
+            'kaŝ': '隠す',
+            'kler': '教養',
+            'komplez': '心遣い',
+            'kon': '知る',
+            'observ': '観察する',
+            'prezent': '差し出す',
+            'rigard': '見る',
+            'silab': '音節',
+            'simetri': '対称',
+            'trink': '飲む',
+        }
+        for part in needed:
+            if part.lower() in noun_notes:
+                formatter, widths = _brief_ruby_formatter()
+                atoms[part] = formatter(part, noun_notes[part.lower()], format_type, widths)
+    else:
+        for part in needed:
+            if part.lower() in ('pol', 'rektor', 'benediktan'):
+                atoms[part] = part
+            elif part.lower() == 'milion':
+                # The local rule is for mili + on, not the cardinal number.
+                formatter, widths = _brief_ruby_formatter()
+                atoms[part] = formatter(part, '百万', format_type, widths)
+    result = {word: ''.join(atoms[s] for s in parts) + ending
+              for word, (parts, ending) in selected.items() if all(s in atoms for s in parts)}
+    return [m for m in matches if m[1] in result], result
+
+
 def _butyl_adjective(word, gloss, format_type):
     """The three attested chemical collocations use but + alkyl -il."""
     if gloss:
@@ -1978,6 +2128,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.extend(m for m in matches if m.group(1) in duck_fir)
         normal_matches.sort(key=lambda match: match.start())
     compounds_found = {}
+    inflections = {}
     if reviewed_local_decompositions and assignment_edition == 'current' and 'safrankolor' in text.lower():
         matches = list(_SAFRANKOLOR_WORD.finditer(text))
         compounds_found = _current_compound_renderings((m.group(1) for m in matches), local_rules)
@@ -2018,6 +2169,10 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.sort(key=lambda match: match.start())
     if reviewed_local_decompositions and assignment_edition == 'current':
         found, rendered = _kyoto_words(text, local_rules, format_type)
+        checked, inflections = _reviewed_inflections(text, local_rules, format_type)
+        if checked:
+            found.extend(checked)
+            rendered.update(inflections)
         if found:
             compounds_found.update(rendered)
             normal_matches.extend(found)
@@ -2046,7 +2201,16 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     # Do not pre-empt a longer explicit correction (including a legacy phrase
     # entry) by capturing a reviewed word inside its input span.
     if normal_matches:
-        for old, _, placeholder in global_rules:
+        for old, replacement, placeholder in global_rules:
+            # A preserved compound name or itinerary takes precedence over
+            # an isolated word. Do not expose its neighbours to substring rules.
+            if inflections and old == replacement:
+                phrase = old.strip(' ')
+                if (' ' in phrase or '-' in phrase) and phrase in text:
+                    for span in re.finditer(re.escape(phrase), text):
+                        normal_matches = [m for m in normal_matches
+                                          if m[1] not in inflections
+                                          or not (span.start() <= m.start() and m.end() <= span.end())]
             if old.strip(' ') and re.fullmatch(r'\$9\d{6}\$', placeholder.strip(' ')):
                 # A stray mixed-case variant elsewhere can generate automatic
                 # 911xxxx entries. Keep the climate and but/ distinctions for
@@ -2063,7 +2227,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                                  and placeholder.strip().startswith('$911'))
                     normal_matches = [match for match in normal_matches
                                       if match.end() <= manual.start() or match.start() >= manual.end()
-                                      or (generated and match[1] in _KYOTO_FOREIGN
+                                      or (generated and (match[1] in _KYOTO_FOREIGN or match[1] in inflections)
                                           and match.start() <= manual.start() and manual.end() <= match.end())]
             if not normal_matches:
                 break
