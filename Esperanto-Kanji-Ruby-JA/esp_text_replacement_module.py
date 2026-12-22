@@ -1231,6 +1231,9 @@ def _expand_chemical_marks(text, matches):
 # but/i, but/il/o are agricultural. The independent but/ marker and the
 # named C4 compounds use the chemical prefix. Do not infer a sense for every
 # word starting with but (butono, butero, buteo, etc.).
+# The earlier ksen-only update kept sene out of generic auto-corrections.
+# Only these independent spellings have now been reviewed as sen + e.
+_SENE_WORD = re.compile(r"(?<![\w@%’'\u0300-\u036f-])(sene|Sene|SENE)(?![\w@%’'\u0300-\u036f-])")
 _BUT_WORD = re.compile(r"(?<![\w@%’'-])((?:@?izo)?@?but[a-z@]{0,24})(?![\w@%’'-])", re.I)
 _BUT_FORM = re.compile(r"(but(?:ilhidroksi(?:anizol|toluen)|adien|anon|anol|an|en|in|il)?|izobutanol)([oa]j?n?)", re.I)
 _BHUTANESE = re.compile(r"(?:@?butan@?@?an@?[ao]j?n?@?|@butanan@[ao]j?n?)", re.I)
@@ -1245,6 +1248,41 @@ _BUTYL_CONTEXT = re.compile(r"[ \t]+(?:klorid|acetat|alkohol)oj?n?(?![\w@%’'-]
 # Verified ordinary spellings. The final item is the literal inflection.
 # Reuse existing @...@ decisions without widening their scope in fixed editions.
 _KYOTO_PARTS = {
+    'Landaro': ('Land', 'ar', 'o'),
+    'Landaron': ('Land', 'ar', 'on'),
+    'Emociego': ('Emoci', 'eg', 'o'),
+    'Ekrankapto': ('Ekran', 'kapt', 'o'),
+    'Filozofion': ('Filozofi', 'on'),
+    'Opoziciaj': ('Opozici', 'aj'),
+    'Unia': ('Uni', 'a'),
+    'intermonda': ('inter', 'mond', 'a'),
+    'jutubkanaloj': ('jutub', 'kanal', 'oj'),
+    'Gemologoj': ('Gem', 'o', 'log', 'oj'),
+    'Tekno': ('Tekno', ''),
+    'Niĝerio': ('Niĝer', 'io'),
+    'NIĜERIO': ('NIĜER', 'IO'),
+    'niĝeria': ('niĝer', 'ia'),
+    'filozofioj': ('filozof', 'ioj'),
+    'Manĉulando': ('Manĉu', 'land', 'o'),
+    'Manĝurio': ('Manĝur', 'io'),
+    'MANĈOŬKUO': ('MANĈOŬKU', 'O'),
+    'Manĉoŭkuo': ('Manĉoŭku', 'o'),
+    'Manĉoŭkuon': ('Manĉoŭku', 'on'),
+    'Manĉoŭkŭo': ('Manĉoŭkŭ', 'o'),
+    'Manĉoŭkŭon': ('Manĉoŭkŭ', 'on'),
+    'Manĝoŭkŭo': ('Manĝoŭkŭ', 'o'),
+    'Sinĉino': ('Sinĉin', 'o'),
+    'Ŝinkino': ('Ŝinkin', 'o'),
+    'Kvantunga': ('Kvantung', 'a'),
+    'Guomindango': ('Guomindang', 'o'),
+    'Haloveno': ('Haloven', 'o'),
+    'Halovenon': ('Haloven', 'on'),
+    'halovena': ('haloven', 'a'),
+    'Portharkorto': ('Portharkort', 'o'),
+    'Lukiano': ('Lukian', 'o'),
+    'Samosato': ('Samosat', 'o'),
+    'Apulejo': ('Apulej', 'o'),
+    'Antisteno': ('Antisten', 'o'),
     'amas': ('amas', ''),
     'antaŭeko': _REVIEWED_CORPUS_LOCAL_PARTS['antaŭeko'],
     'aperdato': _REVIEWED_CORPUS_LOCAL_PARTS['aperdato'],
@@ -1329,6 +1367,25 @@ _KYOTO_PARTS = {
 # Unassigned roots retain their spelling. These glosses are local to the
 # listed forms and never give a new kanji to a name or a loanword.
 _KYOTO_GLOSSES = {
+    'Tekno': 'テクノ',
+    'jutub': 'YouTube',
+    'Manĉu': '満洲',
+    'Manĝur': '満洲',
+    'MANĈOŬKU': '満洲国',
+    'Manĉoŭku': '満洲国',
+    'Manĉoŭkŭ': '満洲国',
+    'Manĝoŭkŭ': '満洲国',
+    'Sinĉin': '新京',
+    'Ŝinkin': '新京',
+    'Kvantung': '関東州',
+    'Guomindang': '国民党',
+    'Haloven': 'ハロウィーン',
+    'haloven': 'ハロウィーン',
+    'Portharkort': 'ポートハーコート',
+    'Lukian': 'ルキアノス',
+    'Samosat': 'サモサタ',
+    'Apulej': 'アプレイウス',
+    'Antisten': 'アンティステネス',
     'ap': 'アプリ',
     'arĥont': 'アルコン職',
     'azud': '取水堰',
@@ -1365,12 +1422,42 @@ _KYOTO_KEPT = {
     'vort': '語',
 }
 _KYOTO_CONTEXT = {
+    ('Emociego', 'Emoci'): '感動させる',
+    ('jutubkanaloj', 'kanal'): 'チャンネル',
+    ('Gemologoj', 'log'): '学者',
+    ('filozofioj', 'filozof'): '哲学',
+    ('Landaro', 'Land'): '国',
+    ('Landaron', 'Land'): '国',
+    ('niĝeria', 'niĝer'): 'ナイジェリア',
+    ('Niĝerio', 'Niĝer'): 'ナイジェリア',
+    ('NIĜERIO', 'NIĜER'): 'ナイジェリア',
     ('kodaro', 'kod'): 'コード',
     ('plurkulturismo', 'kultur'): '文化',
     ('rubo', 'rub'): 'ごみ・瓦礫',
     ('nemateriala', 'material'): '物質的な',
     ('glurizajn', 'glu'): '粘着・糊',
 }
+# Exact foreign spellings previously annotated as unrelated Esperanto
+# fragments. The final (only) part passes through with no generated ruby.
+# Ambiguous spellings such as Lian, Julia and amu must stay contextual.
+_KYOTO_FOREIGN = """
+ALBAL ALBORAIA Adib Aishinkakura Alzheimer Amunts Benĝi Berveling
+Bilibili Bobkiewicz Carnia Casali Catalunya Chamisa Chiljeongsan Chongqing
+Datong Dongji Eltunko Emmerson Evans Evildea Faitanar Fujian
+Fukuyama Fusine GAZETESI Gemini Gerrit Gladyr Gudskov HAKIMIYETI
+Hanyang Harvard Hiroko Huntington IBAN ISSN Jingzhou Junhong
+Kakei Kangte Kenneth Kokkashugi Korvaks Kouloglou Lanfranco Lins
+MANISES MESTALLA MILLIYE MISLATA MUNDISSIMA Manju Manzhou Massanassa
+Massimo Matsuoka Merz Mestalla Mietendeckel Mislata Miyake Mugabe
+Nakatuka Obana Ortxata Oscar PayPal Predator QUART Quart
+RASCANYA Rascanya Ripani Rotterdam SHUTTERSTOCK Saealsim Sambal Samhain
+Scruton Shinking Shinkyo Spotify TORMOS TORRENT Takudzwa Tanabe
+Tarvisio Tormos Tsvangirai Uangtaŭ Ubang Weishan Wikicommons XIRIVELLA
+Xirivella Zhizheng algordanza custodes custodiet drumline gorengan horchata
+kitchi kokutai ogbala ortxata regants romesco sambal tonarigumi
+Ĉilĝong Ĉilĝongsan ĉilĝongsan Ŝinja Ŝujano
+""".split()
+_KYOTO_PARTS.update({word: (word,) for word in _KYOTO_FOREIGN})
 _KYOTO_TOKEN = re.compile(r"(?<![\w@%])(" + "|".join(map(re.escape, _KYOTO_PARTS)) + r")(?:(?![\w@%])|(?=\d{1,3}\.))")
 
 
@@ -1521,6 +1608,88 @@ def _but_forms(text, global_rules, format_type, marks=None):
                     rendered = rendered.replace('>' + key + '<', '>' + token[1].replace('@', '')[:5] + '<', 1)
                 forms[token] = rendered[:len(rendered) - cut] + suffix
     return forms
+
+
+# Scheme-qualified URLs are data, including @ in paths, percent-encoded
+# octets, and x-system lookalikes. Never recognize bare domains as URLs.
+_HTTP_START = re.compile(r'(?<![a-zA-Z0-9_])https?://', re.I | re.ASCII)
+_URL_CLOSE = {'(': ')', '[': ']', '{': '}'}
+
+
+def _http_regions(text):
+    stop = 0
+    for match in _HTTP_START.finditer(text):
+        if match.start() < stop:
+            continue
+        start = match.start()
+        end = match.end()
+        opened = []
+        while end < len(text):
+            ch = text[end]
+            if ch.isspace() or ch in '<>"“”‘’«»「」『』，。！？、（）【】' + chr(96):
+                break
+            if ch in _URL_CLOSE:
+                opened.append(_URL_CLOSE[ch])
+            elif ch in ')]}':
+                if not opened or opened.pop() != ch:
+                    break
+            end += 1
+        stop = end
+        while end > match.end() and text[end - 1] in ".,;:!?*'":
+            end -= 1
+        # Outside the URI, %...% and @...@ may enclose a phrase ending in
+        # this address. Keep any closing marker available to that parser.
+        marker = text[end - 1]
+        if (marker in '%@' and start and
+                (text[start - 1] == marker or
+                 text.count(marker, text.rfind('\n', 0, start) + 1, start) % 2)):
+            end -= 1
+        if end > match.end() and text[match.end()] not in '/?#':
+            yield start, end
+
+
+def _protect_http(text, raw, selections):
+    # Keep source coordinates stable for explicit senses. Use normalized
+    # offsets but restore raw spelling, including cx, ^ and accented letters.
+    urls = {}
+    counter = 0
+    parts, cursor = [], 0
+    for (start, end), (a, b) in zip(_http_regions(text), _http_regions(raw)):
+        url = raw[a:b]
+        if (text[start:end] != convert_to_circumflex(url)
+                or any(start < item['end'] and end > item['start'] for item in selections)):
+            continue
+        while True:
+            counter += 1
+            token = '\ue000' + str(counter).zfill(end - start - 2) + '\ue001'
+            if token not in text:
+                break
+        if len(token) != end - start:
+            continue
+        urls[token] = url
+        parts.extend((text[cursor:start], token))
+        cursor = end
+    if not urls:
+        return text, urls, selections
+    parts.append(text[cursor:])
+    masked = ''.join(parts)
+    if selections:
+        from esp_occurrence_senses import source_digest
+        digest = source_digest(text)
+        if any(item['source_sha256'] != digest for item in selections):
+            raise ValueError('Source changed after sense selection')
+        replacement = source_digest(masked)
+        selections = [dict(item, source_sha256=replacement) for item in selections]
+    return masked, urls, selections
+
+
+def _convert_outside_http(text, char_dict):
+    pieces, cursor = [], 0
+    for start, end in _http_regions(text):
+        pieces.extend((replace_esperanto_chars(text[cursor:start], char_dict), text[start:end]))
+        cursor = end
+    pieces.append(replace_esperanto_chars(text[cursor:], char_dict))
+    return ''.join(pieces)
 
 
 def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
@@ -1853,6 +2022,19 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             compounds_found.update(rendered)
             normal_matches.extend(found)
             normal_matches.sort(key=lambda m: m.start())
+    if reviewed_local_decompositions and assignment_edition == 'current' and 'sene' in text.lower():
+        # Avoid the earlier ene rule swallowing the final three letters.
+        # Keep sen's existing annotation or glyph and the original ending.
+        terms = list(_SENE_WORD.finditer(text))
+        if terms:
+            stems = {m[1][:-1] for m in terms}
+            atoms = {old: new for old, new, _ in local_rules if old in stems}
+            for match in terms:
+                word = match[1]
+                if word[:-1] in atoms:
+                    compounds_found[word] = atoms[word[:-1]] + word[-1]
+                    normal_matches.append(match)
+            normal_matches.sort(key=lambda m: m.start())
     but_positions = {}
     if reviewed_local_decompositions and assignment_edition == 'current' and 'but' in text.lower():
         selected = _but_forms(text, global_rules, format_type)
@@ -1871,11 +2053,18 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                 # these, but continue to honour explicit manual corrections.
                 if (assignment_edition == 'current' and placeholder.strip().startswith('$911')
                         and ('klimatiz' in old.lower() or
-                             (old.strip() in compounds_found and _BUT_WORD.fullmatch(old.strip())))):
+                             (old.strip() in compounds_found and
+                              (_BUT_WORD.fullmatch(old.strip()) or _SENE_WORD.fullmatch(old.strip()))))):
                     continue
                 for manual in re.finditer(re.escape(old.strip(' ')), text):
+                    # A generated correction for a shorter fragment (e.g. Hiro)
+                    # does not invalidate a complete foreign name (Hiroko).
+                    generated = (assignment_edition == 'current'
+                                 and placeholder.strip().startswith('$911'))
                     normal_matches = [match for match in normal_matches
-                                      if match.end() <= manual.start() or match.start() >= manual.end()]
+                                      if match.end() <= manual.start() or match.start() >= manual.end()
+                                      or (generated and match[1] in _KYOTO_FOREIGN
+                                          and match.start() <= manual.start() and manual.end() <= match.end())]
             if not normal_matches:
                 break
     normal_renderings = _reviewed_word_renderings(
@@ -2182,11 +2371,16 @@ def orchestrate_comprehensive_esperanto_text_replacement(
 
     # 1, 2) 半角スペースを標準化し、エスペラント文字表現を字上符形式に統一
     text = unify_halfwidth_spaces(text)# 半角スペースと視覚的に区別がつきにくい特殊な空白文字を標準的なASCII半角スペース(U+0020)に置換する。 ただし、全角スペース(U+3000)は置換対象に含めていない。
+    raw_urls = (text if reviewed_local_decompositions and assignment_edition == 'current'
+                and '://' in text else None)
     text = convert_to_circumflex(text)# テキストを字上符形式（ĉ, ĝ, ĥ, ĵ, ŝ, ŭなど）に統一。
     # 2.4) 異常入力耐性: 番兵文字chr(1)が入力に混入していた場合は除去(単語融合の防止)
     text = text.replace(chr(1), '')
     # 2.45) 改行正規化: CRLF/CR を LF へ(CR は _KEEP に含まれず、行末2字語根の発火を阻害するため)
     text = text.replace(chr(13) + chr(10), chr(10)).replace(chr(13), chr(10))
+    urls = {}
+    if raw_urls is not None:
+        text, urls, explicit_occurrences = _protect_http(text, raw_urls, explicit_occurrences)
     # Recognize original input spans before HTML escaping or replacement.
     # Percent protection takes priority; repeated text elsewhere is not a match.
     text, localized_parts, intact_parts = _protect_input_regions(
@@ -2333,6 +2527,8 @@ def orchestrate_comprehensive_esperanto_text_replacement(
         text = text.replace(token, original)
     # 行頭番兵の除去(仮想スペースごと)
     text = text.replace(' ' + _BOL, '').replace(_BOL + ' ', '').replace(_BOL, '')
+    for token, url in urls.items():
+        text = text.replace(token, _escape_input_symbols(url) if "HTML" in format_type else url)
     # 8) 必要に応じてHTML用の整形を実施
     if "HTML" in format_type:
         text = text.replace('&#38;', '&amp;').replace('&#60;', '&lt;').replace('&#62;', '&gt;')
