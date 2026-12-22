@@ -1575,18 +1575,141 @@ _INFLECTED_GLOSSES = _inflected_parts(_INFLECT_BOTH, _INFLECT_GLOSS)
 _INFLECTED_HAN = _inflected_parts(_INFLECT_BOTH, _INFLECT_KANJI)
 
 
+# Nouns with reviewed readings. The two suffix lists refer to ordinary
+# kanji and ordinary glosses respectively. Empty lists leave those rules
+# intact. A literal grammatical ending (in particular -on) is not a root.
+_NOUN_PARADIGMS = {
+    'arab': (('arab',), 'on oj ojn', ''),
+    'pasport': (('pasport',), 'ojn', 'ojn'),
+    'salat': (('salat',), 'ojn', ''),
+    'gotik': (('gotik',), 'ojn', ''),
+    'solidar': (('solidar',), '', 'ojn'),
+    'grek': (('grek',), 'on', ''),
+    'direktor': (('direktor',), '', 'ojn'),
+    'opozici': (('opozici',), 'on oj ojn', 'on oj ojn'),
+    'interez': (('interez',), '', 'ojn'),
+    'decembr': (('decembr',), 'ojn', 'ojn'),
+    'tereftalat': (('tereftalat',), 'on oj ojn', 'on oj ojn'),
+    'realism': (('real', 'ism'), 'ojn', 'ojn'),
+    'laborad': (('labor', 'ad'), 'ojn', 'ojn'),
+    'teatraĵet': (('teatr', 'aĵ', 'et'), 'on', 'on'),
+    'subir': (('sub', 'ir'), 'ojn', 'ojn'),
+    'alfrontad': (('al', 'front', 'ad'), '', 'on'),
+    'etulin': (('et', 'ul', 'in'), 'on oj ojn', 'on oj ojn'),
+    'klasan': (('klas', 'an'), 'o on oj ojn', ''),
+    'ripozej': (('ripoz', 'ej'), 'ojn', 'ojn'),
+    'ekzekutad': (('ekzekut', 'ad'), '', 'on'),
+    'spicist': (('spic', 'ist'), 'on', 'on'),
+    'supervivad': (('super', 'viv', 'ad'), '', 'on'),
+    # Retain the established medical and chemical analyses in ordinary
+    # inflections. An explicit whole stem has its own dictionary reading.
+    'meningit': (('meningit',), '', ''),
+    'nitrat': (('nitrat',), '', ''),
+}
+_NOUN_ORDINARY = {
+    stem + ending: stem
+    for stem, (_, kanji, glosses) in _NOUN_PARADIGMS.items()
+    for ending in (kanji + ' ' + glosses).split()
+}
+_NOUN_MARKED = {
+    stem + suffix: stem for stem in _NOUN_PARADIGMS
+    for suffix in ('', 'o', 'on', 'oj', 'ojn')
+}
+_SAM_CLASSMATE = re.compile(r"(?<![\w@%-])(sam-klasanoj?n?)(?![\w@%-])", re.I)
+_NOUN_LATIN = frozenset(('arab', 'grek', 'salat', 'gotik', 'tereftalat'))
+_NOUN_NOTES = {
+    ('alfrontad', 'ad'): '継続',
+    ('alfrontad', 'al'): '方へ',
+    ('ekzekutad', 'ad'): '継続',
+    ('ekzekutad', 'ekzekut'): '処刑する',
+    ('meningit', 'meningit'): '[医]髄膜炎',
+    ('nitrat', 'nitrat'): '硝酸塩',
+    ('opozici', 'opozici'): '反対',
+    ('subir', 'sub'): '下に',
+    ('supervivad', 'ad'): '継続',
+    ('supervivad', 'super'): '上方に',
+    ('supervivad', 'viv'): '生きる',
+    ('tereftalat', 'tereftalat'): 'テレフタレート',
+}
+
+
+def _render_nouns(targets, local_rules, format_type, marked=False):
+    """Render only exact reviewed tokens. Keep each root's original case."""
+    gloss = format_type == 'HTML格式_Ruby文字_大小调整'
+    if not targets or not (gloss or '汉字替换' in format_type
+                           or format_type == '替换后文字列のみ(仅)保留(简单替换)'):
+        return {}
+    need = {p for stem in targets.values() for p in _NOUN_PARADIGMS[stem][0]}
+    atoms = {k: v for k, v, _ in local_rules if k.lower() in need}
+    result = {}
+    for word, stem in targets.items():
+        parts = _NOUN_PARADIGMS[stem][0]
+        chunks = []
+        offset = 0
+        for root in parts:
+            part = word[offset:offset + len(root)]
+            offset += len(root)
+            # Local readings are preferred for explicit markers. Do not
+            # reinterpret the isolated endings -it and -at as participles.
+            note = _NOUN_NOTES.get((stem, root)) if gloss else None
+            if note and (not marked or stem in ('meningit', 'nitrat', 'tereftalat')):
+                formatter, widths = _brief_ruby_formatter()
+                chunks.append(formatter(part, note, format_type, widths))
+            elif not gloss and stem in _NOUN_LATIN:
+                chunks.append(part)
+            elif part in atoms:
+                chunks.append(atoms[part])
+            else:
+                break
+        else:
+            result[word] = ''.join(chunks) + word[offset:]
+    return result
+
+
+def _marked_paradigm_readings(text, matches, local_rules, format_type):
+    # Only an entire marked noun or its complete stem. Explicit internal
+    # boundaries and embedded substrings remain under the user's control.
+    chosen = {}
+    for match in matches:
+        word = match[1]
+        stem = _NOUN_MARKED.get(word.lower())
+        if stem is None or not (word.islower() or word.istitle() or word.isupper()):
+            continue
+        left = text[match.start()-1:match.start()] if match.start() else ''
+        tail = text[match.end():match.end()+5]
+        if _JOINED_ROOT.match(left):
+            continue
+        if _JOINED_ROOT.match(tail) and not (len(word) == len(stem) and _MARKED_NOUN_END.match(tail)):
+            continue
+        chosen[match.start()] = (word, stem)
+    values = _render_nouns(dict(chosen.values()), local_rules, format_type, marked=True)
+    return {pos: values[w] for pos, (w, _) in chosen.items() if w in values}
+
+
 def _reviewed_inflections(text, local_rules, format_type):
     gloss = format_type == 'HTML格式_Ruby文字_大小调整'
     if not gloss and '汉字替换' not in format_type and format_type != '替换后文字列のみ(仅)保留(简单替换)':
         return [], {}
     rules = _INFLECTED_GLOSSES if gloss else _INFLECTED_HAN
-    matches, selected = [], {}
+    matches, selected, nouns = [], {}, {}
     for match in _RECHECK_WORD.finditer(text):
         word = match[1]
         key = word.lower()
         regular = word.islower() or word.istitle() or word.isupper()
         if not gloss and (word in _KANJI_SPELLINGS or (regular and key in _KANJI_UNMAPPED)):
             parts = ()
+        elif regular and key in _NOUN_ORDINARY:
+            # Do not detach half of a hyphenated compound from its rule.
+            left = text[match.start()-1:match.start()] if match.start() else ''
+            right = text[match.end():match.end()+1]
+            if _JOINED_ROOT.match(left) or _JOINED_ROOT.match(right):
+                continue
+            stem = _NOUN_ORDINARY[key]
+            _, kanji, notes = _NOUN_PARADIGMS[stem]
+            if key[len(stem):] in (notes if gloss else kanji).split():
+                nouns[word] = stem
+                matches.append(match)
+            continue
         elif regular and key in rules:
             parts = rules[key]
         elif not gloss and key == 'sendota' and regular:
@@ -1645,6 +1768,7 @@ def _reviewed_inflections(text, local_rules, format_type):
                 atoms[part] = formatter(part, '百万', format_type, widths)
     result = {word: ''.join(atoms[s] for s in parts) + ending
               for word, (parts, ending) in selected.items() if all(s in atoms for s in parts)}
+    result.update(_render_nouns(nouns, local_rules, format_type))
     return [m for m in matches if m[1] in result], result
 
 
@@ -1964,6 +2088,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                 overrides.update({m.start(): result for m, result in selected.items()})
         overrides.update(_reviewed_atom_overrides(text, matches, format_type))
         overrides.update(_marked_noun_overrides(text, matches, format_type))
+        overrides.update(_marked_paradigm_readings(text, matches, local_rules, format_type))
         for mark, pattern in (("@met@", _SPLIT_METHYL), ("@prop@", _PROP_PREFIX)):
             if mark in text.lower():
                 matches, split = _reviewed_stem_spans(text, matches, global_rules, pattern)
@@ -2170,6 +2295,16 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     if reviewed_local_decompositions and assignment_edition == 'current':
         found, rendered = _kyoto_words(text, local_rules, format_type)
         checked, inflections = _reviewed_inflections(text, local_rules, format_type)
+        if 'sam-klasan' in text.lower():
+            # Preserve both sides of sam-klas-an-o in one operation.
+            joined = list(_SAM_CLASSMATE.finditer(text))
+            if joined:
+                prefixes = {k: v for k, v, _ in local_rules if k.lower() == 'sam'}
+                endings = _render_nouns({m[1][4:]: 'klasan' for m in joined}, local_rules, format_type)
+                for m in joined:
+                    if m[1][:3] in prefixes and m[1][4:] in endings:
+                        checked.append(m)
+                        inflections[m[1]] = prefixes[m[1][:3]] + '-' + endings[m[1][4:]]
         if checked:
             found.extend(checked)
             rendered.update(inflections)
