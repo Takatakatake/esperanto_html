@@ -403,6 +403,13 @@ def autofix_decomp(word, data_dir, edition="current"):
     low = word.lower()
     if len(low) < 3 or not re.fullmatch(r"[a-zĉĝĥĵŝŭ]+", low):
         return None
+    # The stranded initial s can come from a fragment beside punctuation.
+    # These nouns end in o + n, not the fractional suffix -on-.
+    if edition == "current":
+        if word == "selekton":
+            return "selekt/o/n"
+        if word == "senhavon":
+            return "sen/hav/o/n"
     if not word[:1].isupper():  # 小文字: 訳付き語根で綺麗に割れるなら分解
         cs = _clean_split(low, _glossed_rootset(data_dir, edition))
         if cs and cs.replace("/", "") == low:

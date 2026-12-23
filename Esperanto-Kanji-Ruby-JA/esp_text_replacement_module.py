@@ -1665,7 +1665,7 @@ _NOUN_PARADIGMS.update({
     'telefonint': (('telefon', 'int'), 'on oj ojn', ''),
     'tibetolog': (('tibetolog',), '', 'on oj ojn'),
     'trair': (('tra', 'ir'), 'ojn', 'ojn'),
-    'transportad': (('trans', 'port', 'ad'), '', 'on'),
+    'transportad': (('trans', 'port', 'ad'), 'on', 'on'),
     'urologi': (('uro', 'logi'), '', 'ojn'),
     'venig': (('ven', 'ig'), 'on oj ojn', 'on oj ojn'),
     'verkant': (('verk', 'ant'), 'ojn', ''),
@@ -1688,6 +1688,9 @@ _NOUN_ORDINARY = {
     for stem, (_, kanji, glosses) in _NOUN_PARADIGMS.items()
     for ending in (kanji + ' ' + glosses).split()
 }
+# Only these complete accusatives have also been reviewed as the final
+# element of a hyphenated word. Leave the head and hyphen to their own rules.
+_REVIEWED_NOUN_TAILS = frozenset(('selekton', 'senhavon', 'maldikuleton', 'transportadon'))
 _SAM_CLASSMATE = re.compile(r"(?<![\w@%-])(sam-klasanoj?n?)(?![\w@%-])", re.I)
 _NOUN_LATIN = frozenset(('arab', 'grek', 'salat', 'gotik', 'tereftalat',
                          'barok', 'aseptik', 'radioeter'))
@@ -1825,11 +1828,16 @@ def _reviewed_inflections(text, local_rules, format_type):
         if not gloss and (word in _KANJI_SPELLINGS or (regular and key in _KANJI_UNMAPPED)):
             parts = ()
         elif regular and key in _NOUN_ORDINARY:
-            # Do not detach half of a hyphenated compound from its rule.
             left = text[match.start()-1:match.start()] if match.start() else ''
             right = text[match.end():match.end()+1]
-            if _JOINED_ROOT.match(left) or _JOINED_ROOT.match(right):
+            if _JOINED_ROOT.match(right):
                 continue
+            if _JOINED_ROOT.match(left):
+                # Do not interpret a bare suffix, an explicit boundary or
+                # the middle of a longer compound as an ordinary noun.
+                if not (left == '-' and key in _REVIEWED_NOUN_TAILS
+                        and match.start() >= 2 and text[match.start()-2].isalpha()):
+                    continue
             stem = _NOUN_ORDINARY[key]
             _, kanji, notes = _NOUN_PARADIGMS[stem]
             if key[len(stem):] in (notes if gloss else kanji).split():
