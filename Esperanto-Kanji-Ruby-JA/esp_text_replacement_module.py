@@ -462,7 +462,7 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"sparti|cercid|delonik|eritren|kolute|sofor|(?:mal)?simpati(?:ant)?|"
     r"koturn|pronom|unison|cinamom|agrikultur(?:ist)?|anagir|sarak|robini|nikte|otus|noktu|"
     r"(?:orel|tur|tufo|neĝo|negxo)strig|strig(?:ed|oform)?|"
-    r"kondor|katart(?:ed)?|"
+    r"kondor|katart(?:ed)?|birg|kamemor|raflezi|gibon|simfalang|"
     r"formiat|formiil|tonk|elektrodinamism|neologism(?:em(?:ul)?)?|"
     r"aŭstralopitek|auxstralopitek|heve|sfingo?lipid|"
     r"kopaiv(?:arb|uj)?|spam(?:ist)?|"
@@ -1683,6 +1683,13 @@ _NOUN_HAN_PARTS = {
     'sinprezent': ('si', 'n', 'prezent'),
     'telefonint': ('tele', 'fon', 'int'),
 }
+# These particular forms can otherwise split as bir + gajn,
+# ka + memor or gi + bon. Restrict the fallback to complete words.
+_NOUN_PARADIGMS.update({
+    'birg': (('birg',), 'ajn', 'ajn'),
+    'kamemor': (('kamemor',), 'ojn', 'ojn'),
+    'gibon': (('gibon',), 'an aj ajn en', 'an aj ajn en'),
+})
 _NOUN_ORDINARY = {
     stem + ending: stem
     for stem, (_, kanji, glosses) in _NOUN_PARADIGMS.items()
@@ -1876,16 +1883,77 @@ _LOCAL_CUT_NOUN = re.compile(
     r"(?:@el@@japan@@ig@@ad@|@etno@@log@|@radio@@eter@|@singapur@@an@|"
     r"@sin@@mort@@ig@|@sin@@prezent@|@trans@@port@ad|@transport@ad)"
     r"oj?n?|@transportado@(?:n|jn?)|(?:@trans@@port@|@transport@)@adoj?n?@)(?![\w@%’'‐‑-])", re.I)
+# Known complete words only. The local dictionary otherwise leaves an
+# isolated initial (e.g. b + elan), causing a spurious second-pass
+# correction of *other* occurrences outside the @ span.
+_LOCAL_INFLECTED = {
+    'venu': (('ven',), 'u'),
+    'ŝin': (('ŝi',), 'n'),
+    'tion': (('tio',), 'n'),
+    'malfermita': (('mal', 'ferm', 'it'), 'a'),
+    'ridemaj': (('rid', 'em'), 'aj'),
+    'pacigas': (('pac', 'ig'), 'as'),
+    'belan': (('bel',), 'an'),
+    'malbelan': (('mal', 'bel'), 'an'),
+    'falintan': (('fal', 'int'), 'an'),
+    'plian': (('pli',), 'an'),
+    'manon': (('man',), 'on'),
+    'rizon': (('riz',), 'on'),
+    'vidis': (('vid',), 'is'),
+    'vidus': (('vid',), 'us'),
+}
+for _prefix in ('re', 'antaŭ', 'antaŭ-'):
+    for _ending in ('', 'i', 'as', 'is', 'os', 'us', 'u'):
+        _LOCAL_INFLECTED[_prefix + 'vid' + _ending] = (
+            (_prefix.rstrip('-'), 'vid'), _ending)
 _LOCAL_PHRASE_NOUN = re.compile(
     r"(?<![\w@%’'‐‑-])(?:transport(?:ad)?(?:oj?n?)?|maldikulet(?:oj?n?)?|"
-    r"selekton|senhavon|vid(?:is|us))(?![\w@%’'‐‑-])", re.I)
+    r"selekton|senhavon|" + '|'.join(map(re.escape, _LOCAL_INFLECTED)) +
+    r")(?![\w@%’'‐‑-])", re.I)
+_LOCAL_VID_PREFIX = re.compile(r"(?<![\w@%’'‐‑-])(?:antaŭ-|@(?:re|antaŭ)@)$", re.I)
+
+
+def _render_local_inflections(words, local_rules, format_type):
+    # Keep the app's own atoms and original case. In particular, an/on
+    # here are endings, not the independent roots for a member/fraction.
+    if not words:
+        return {}
+    annotated = format_type == 'HTML格式_Ruby文字_大小调整'
+    tenses = ('as', 'is', 'os', 'us')
+    needed = {part for word in words for part in _LOCAL_INFLECTED[word.lower()][0]}
+    atoms = {k: v for k, v, _ in local_rules
+             if k.lower() in needed or (annotated and k.lower() in tenses)}
+    result = {}
+    for word in words:
+        roots, ending = _LOCAL_INFLECTED[word.lower()]
+        out = []
+        pos = 0
+        for part in roots:
+            if word[pos] == '-':
+                out.append('-')
+                pos += 1
+            key = word[pos:pos + len(part)]
+            if key not in atoms:
+                break
+            out.append(atoms[key])
+            pos += len(part)
+        else:
+            tail = word[pos:]
+            if annotated and ending in tenses:
+                fallback = atoms.get(ending)
+                if not fallback:
+                    continue
+                tail = atoms.get(tail, fallback.replace(
+                    '>' + ending + '<rt', '>' + tail + '<rt', 1))
+            result[word] = ''.join(out) + tail
+    return result
 
 
 def _local_noun_context(text, matches, overrides, local_rules, format_type, render):
     """Use existing local atoms in reviewed contexts; keep every other span."""
     spans = {m.span() for m in matches if m.start() not in overrides}
     targets, groups, phrases = {}, [], []
-    verbs = set()
+    inflected = set()
     for m in _LOCAL_CUT_NOUN.finditer(text):
         parts = [p.span() for p in AT_PATTERN.finditer(text, *m.span())]
         word = m[1].replace('@', '')
@@ -1902,40 +1970,38 @@ def _local_noun_context(text, matches, overrides, local_rules, format_type, rend
         hits = []
         for m in _LOCAL_PHRASE_NOUN.finditer(payload):
             word = m[0]
-            if not word.isascii() or not (word.islower() or word.istitle() or word.isupper()):
+            key = word.lower()
+            if not (word.islower() or word.istitle() or word.isupper()):
                 continue
-            # An explicit transport atom is valid even before another marker.
-            # Never extend a phrase-final noun into a following word fragment.
-            if word.lower() != 'transport' and (
-                    (not m.start() and mark.start() and _JOINED_ROOT.match(text[mark.start()-1]))
-                    or (m.end() == len(payload) and _JOINED_ROOT.match(text, mark.end()))):
+            if not word.isascii() and key not in _LOCAL_INFLECTED:
                 continue
-            if word.lower() in ('vidis', 'vidus'):
-                verbs.add(word)
+            if word == 'Manon' or (key == 'tion' and word == payload):
+                # A name and a separately requested alternate stem.
+                continue
+            # Permit a marked verb after the exact prefix, not a generic
+            # suffix search in longer words or across explicit cuts.
+            if key in ('revid', 'antaŭvid', 'antaŭ-vid'):
+                # A cut before a verb ending, e.g. @revid@is.
+                if (payload != word or (mark.start() and _JOINED_ROOT.match(text[mark.start()-1]))
+                        or not re.match(r"(?:i|as|is|os|us|u)(?![\w@%’'‐‑-])",
+                                        text[mark.end():mark.end()+3], re.I)):
+                    continue
+            elif key != 'transport':
+                if m.end() == len(payload) and _JOINED_ROOT.match(text, mark.end()):
+                    continue
+                if not m.start() and mark.start() and _JOINED_ROOT.match(text[mark.start()-1]):
+                    if (key not in ('vidis', 'vidus') or not _LOCAL_VID_PREFIX.search(
+                            text, max(0, mark.start()-12), mark.start())):
+                        continue
+            if key in _LOCAL_INFLECTED:
+                inflected.add(word)
             else:
-                targets[word] = re.sub('oj?n?$', '', word.lower())
+                targets[word] = re.sub('oj?n?$', '', key)
             hits.append(m)
         if hits:
             phrases.append((mark.start(), payload, hits))
     values = _render_nouns(targets, local_rules, format_type, marked=True)
-    if verbs:
-        # A bare @vidis@ is vid + is, not vi + dis. Likewise for vid + us
-        # versus the fish idus. Keep explicit cuts and the local glosses.
-        atoms = {root: value for root, value, _ in local_rules
-                 if root.lower() in ('vid', 'is', 'us')}
-        for word in verbs:
-            root, ending = word[:3], word[3:]
-            if root not in atoms:
-                continue
-            tail = ending
-            if format_type == 'HTML格式_Ruby文字_大小调整':
-                # Some dictionaries have only lower-case verb endings.
-                gloss = atoms.get(ending.lower())
-                if not gloss:
-                    continue
-                tail = atoms.get(ending, gloss.replace('>' + ending.lower() + '<rt',
-                                                       '>' + ending + '<rt', 1))
-            values[word] = atoms[root] + tail
+    values.update(_render_local_inflections(inflected, local_rules, format_type))
     removed, joined = set(), []
     for mark, parts, word in groups:
         if word in values:
