@@ -1688,13 +1688,47 @@ _NOUN_ORDINARY = {
     for stem, (_, kanji, glosses) in _NOUN_PARADIGMS.items()
     for ending in (kanji + ' ' + glosses).split()
 }
+# Whole local inputs only. Do not infer local readings for the rest
+# of the ordinary-only paradigms or override an explicit internal cut.
+_MARKED_REVIEWED = {
+    stem + ending: stem for stem in ('transportad', 'maldikulet')
+    for ending in ('', 'o', 'on', 'oj', 'ojn')
+}
+_MARKED_REVIEWED.update({'selekton': 'selekt', 'senhavon': 'senhav'})
+_NOUN_MARKED.update(_MARKED_REVIEWED)
+# Approved local noun endings. Protect final -on from the independent
+# fraction root and -ad-on from unrelated local readings such as Adon.
+# A full noun is distinct from @stem@@suffix@ and an embedded substring.
+_LOCAL_NOUN_ENDINGS = {
+    'on': (
+        'akuzant alikonstruad aplikad arogantaĵ aseptik atomism aĉetumad '
+        'biciklad brigadan diskriminaciad eljapanigad frandaĵ granddukuj '
+        'interagad konservil kontaktad krokodilad laboreg laborferiad '
+        'oksidad plibonigad radioeter samkluban samlokan singapuran '
+        'tegmentet telefonint tibetolog venig ĉefurban ĉiĉeronad'
+    ).split(),
+    'oj': 'aseptik radioeter samlokan singapuran telefonint tibetolog venig ĉefurban'.split(),
+    'ojn': (
+        'anarkist aplikad aseptik barok biciklad etnolog helpad informad '
+        'kokinej laborferiad mastrad oksidad prenad radioeter raportad '
+        'samlokan singapuran sinmortig sinprezent taksant telefonint '
+        'tibetolog trair urologi venig verkant vorem ĉefurban ŝparkont'
+    ).split(),
+}
+_NOUN_MARKED.update({stem + end: stem for end, stems in _LOCAL_NOUN_ENDINGS.items()
+                     for stem in stems})
+# Also accept an isolated lexical stem before its own noun ending.
+_NOUN_MARKED.update({stem: stem for stem in ('aseptik', 'barok', 'tibetolog')})
 # Only these complete accusatives have also been reviewed as the final
 # element of a hyphenated word. Leave the head and hyphen to their own rules.
 _REVIEWED_NOUN_TAILS = frozenset(('selekton', 'senhavon', 'maldikuleton', 'transportadon'))
+# At punctuation keep the complete item; never consume the separators.
+_DELIMITED_ACCUSATIVES = frozenset(('maldikuleton', 'transportadon'))
 _SAM_CLASSMATE = re.compile(r"(?<![\w@%-])(sam-klasanoj?n?)(?![\w@%-])", re.I)
 _NOUN_LATIN = frozenset(('arab', 'grek', 'salat', 'gotik', 'tereftalat',
                          'barok', 'aseptik', 'radioeter'))
 _NOUN_NOTES = {
+    ('aseptik', 'aseptik'): '[医]無菌の',
     ('agmanier', 'ag'): '行動',
     ('akuzant', 'akuz'): '告発する',
     ('alikonstruad', 'ad'): '継続',
@@ -1760,6 +1794,10 @@ def _render_nouns(targets, local_rules, format_type, marked=False):
                            or format_type == '替换后文字列のみ(仅)保留(简单替换)'):
         return {}
     def parts_for(stem):
+        if marked and not gloss and stem == 'tibetolog':
+            return ('tibet', 'o', 'log')
+        if marked and stem == 'arogantaĵ':
+            return ('arogant', 'aĵ')  # keep the deliberate local reading
         if not gloss and stem in _NOUN_HAN_PARTS:
             return _NOUN_HAN_PARTS[stem]
         return _NOUN_PARADIGMS[stem][0]
@@ -1777,11 +1815,18 @@ def _render_nouns(targets, local_rules, format_type, marked=False):
             # Local readings are preferred for explicit markers. Do not
             # reinterpret the isolated endings -it and -at as participles.
             note = _NOUN_NOTES.get((stem, root)) if gloss else None
-            if note and (not marked or stem in ('meningit', 'nitrat', 'tereftalat')):
+            if note and (not marked or stem in ('meningit', 'nitrat', 'tereftalat',
+                                                'aseptik', 'tibetolog', 'etnolog', 'radioeter')
+                         or (stem, root) in (('granddukuj', 'uj'), ('krokodilad', 'krokodil'))):
                 formatter, widths = _brief_ruby_formatter()
                 chunks.append(formatter(part, note, format_type, widths))
-            elif not gloss and (stem in _NOUN_LATIN or root in ('o', 'n', 'singapur')):
+            elif not gloss and (stem in _NOUN_LATIN or root in ('o', 'n', 'singapur')
+                                or (marked and root in ('tibet', 'japan'))):
                 chunks.append(part)
+            elif marked and not gloss and stem == 'tibetolog' and root == 'log':
+                # Preserve the approved tibet + o + log, not the verb log.
+                formatter, widths = _brief_ruby_formatter()
+                chunks.append(formatter(part, '学家', format_type, widths))
             elif not gloss and stem == 'telefonint' and root == 'fon':
                 # Telephone uses sound, not the general background sense.
                 formatter, widths = _brief_ruby_formatter()
@@ -1802,13 +1847,19 @@ def _marked_paradigm_readings(text, matches, local_rules, format_type):
     for match in matches:
         word = match[1]
         stem = _NOUN_MARKED.get(word.lower())
+        # Preserve the existing whole-root Han ruby. Only the gloss
+        # mistook ur for a bison or the ending of anarkist for to.
+        if stem in ('urologi', 'anarkist') and format_type != 'HTML格式_Ruby文字_大小调整':
+            continue
         if stem is None or not (word.islower() or word.istitle() or word.isupper()):
             continue
         left = text[match.start()-1:match.start()] if match.start() else ''
         tail = text[match.end():match.end()+5]
-        if _JOINED_ROOT.match(left):
+        reviewed = word.lower() in _MARKED_REVIEWED
+        if _JOINED_ROOT.match(left) and not (reviewed and left in ('-', '_')):
             continue
-        if _JOINED_ROOT.match(tail) and not (len(word) == len(stem) and _MARKED_NOUN_END.match(tail)):
+        if (_JOINED_ROOT.match(tail) and not (reviewed and tail[0] in ('-', '_'))
+                and not (len(word) == len(stem) and _MARKED_NOUN_END.match(tail))):
             continue
         chosen[match.start()] = (word, stem)
     values = _render_nouns(dict(chosen.values()), local_rules, format_type, marked=True)
@@ -1821,18 +1872,23 @@ def _reviewed_inflections(text, local_rules, format_type):
         return [], {}
     rules = _INFLECTED_GLOSSES if gloss else _INFLECTED_HAN
     matches, selected, nouns = [], {}, {}
-    for match in _RECHECK_WORD.finditer(text):
+    # Look through underscores only for the two complete forms below.
+    # The scan is length-preserving; inspect actual neighbours on the input.
+    for match in _RECHECK_WORD.finditer(text.replace('_', ' ')):
         word = match[1]
         key = word.lower()
         regular = word.islower() or word.istitle() or word.isupper()
+        left = text[match.start()-1:match.start()] if match.start() else ''
+        right = text[match.end():match.end()+1]
+        delimited = regular and key in _DELIMITED_ACCUSATIVES
+        if not delimited and '_' in (left, right):
+            continue
         if not gloss and (word in _KANJI_SPELLINGS or (regular and key in _KANJI_UNMAPPED)):
             parts = ()
         elif regular and key in _NOUN_ORDINARY:
-            left = text[match.start()-1:match.start()] if match.start() else ''
-            right = text[match.end():match.end()+1]
-            if _JOINED_ROOT.match(right):
+            if _JOINED_ROOT.match(right) and not (delimited and right in ('-', '_')):
                 continue
-            if _JOINED_ROOT.match(left):
+            if _JOINED_ROOT.match(left) and not (delimited and left in ('-', '_')):
                 # Do not interpret a bare suffix, an explicit boundary or
                 # the middle of a longer compound as an ordinary noun.
                 if not (left == '-' and key in _REVIEWED_NOUN_TAILS
