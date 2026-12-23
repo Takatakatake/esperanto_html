@@ -1794,6 +1794,8 @@ def _render_nouns(targets, local_rules, format_type, marked=False):
                            or format_type == '替换后文字列のみ(仅)保留(简单替换)'):
         return {}
     def parts_for(stem):
+        if marked and stem == 'transport':
+            return ('trans', 'port')
         if marked and not gloss and stem == 'tibetolog':
             return ('tibet', 'o', 'log')
         if marked and stem == 'arogantaĵ':
@@ -1864,6 +1866,81 @@ def _marked_paradigm_readings(text, matches, local_rules, format_type):
         chosen[match.start()] = (word, stem)
     values = _render_nouns(dict(chosen.values()), local_rules, format_type, marked=True)
     return {pos: values[w] for pos, (w, _) in chosen.items() if w in values}
+
+
+# Only join explicit cuts whose meaning is established by the whole noun.
+# Require the original marker parser to recognise each part. In particular
+# @sin@, @log@ and an explicitly selected @on@ keep their own readings.
+_LOCAL_CUT_NOUN = re.compile(
+    r"(?<![\w@%’'‐‑-])("
+    r"(?:@el@@japan@@ig@@ad@|@etno@@log@|@radio@@eter@|@singapur@@an@|"
+    r"@sin@@mort@@ig@|@sin@@prezent@|@trans@@port@ad|@transport@ad)"
+    r"oj?n?|@transportado@(?:n|jn?)|(?:@trans@@port@|@transport@)@adoj?n?@)(?![\w@%’'‐‑-])", re.I)
+_LOCAL_PHRASE_NOUN = re.compile(
+    r"(?<![\w@%’'‐‑-])(?:transport(?:ad)?(?:oj?n?)?|maldikulet(?:oj?n?)?|"
+    r"selekton|senhavon)(?![\w@%’'‐‑-])", re.I)
+
+
+def _local_noun_context(text, matches, overrides, local_rules, format_type, render):
+    """Use existing local atoms in reviewed contexts; keep every other span."""
+    spans = {m.span() for m in matches if m.start() not in overrides}
+    targets, groups, phrases = {}, [], []
+    for m in _LOCAL_CUT_NOUN.finditer(text):
+        parts = [p.span() for p in AT_PATTERN.finditer(text, *m.span())]
+        word = m[1].replace('@', '')
+        if (word.isascii() and all(p in spans for p in parts) and
+                (word.islower() or word.istitle() or word.isupper())):
+            targets[word] = re.sub('oj?n?$', '', word.lower())
+            groups.append((m, parts, word))
+    for mark in matches:
+        if mark.span() not in spans:
+            continue
+        payload = text[mark.start(1):mark.end(1)]
+        if '\0' in payload:
+            continue
+        hits = []
+        for m in _LOCAL_PHRASE_NOUN.finditer(payload):
+            word = m[0]
+            if not word.isascii() or not (word.islower() or word.istitle() or word.isupper()):
+                continue
+            # An explicit transport atom is valid even before another marker.
+            # Never extend a phrase-final noun into a following word fragment.
+            if word.lower() != 'transport' and (
+                    (not m.start() and mark.start() and _JOINED_ROOT.match(text[mark.start()-1]))
+                    or (m.end() == len(payload) and _JOINED_ROOT.match(text, mark.end()))):
+                continue
+            targets[word] = re.sub('oj?n?$', '', word.lower())
+            hits.append(m)
+        if hits:
+            phrases.append((mark.start(), payload, hits))
+    values = _render_nouns(targets, local_rules, format_type, marked=True)
+    removed, joined = set(), []
+    for mark, parts, word in groups:
+        if word in values:
+            removed.update(parts)
+            joined.append(mark)
+            overrides[mark.start()] = values[word]
+    for pos, payload, hits in phrases:
+        if pos in overrides or not all(m[0] in values for m in hits):
+            continue
+        if len(hits) == 1 and hits[0][0] == payload:
+            overrides[pos] = values[payload]
+            continue
+        # Apply the local dictionary once to the untouched surroundings.
+        # The mask has no letters and cannot be supplied by this payload.
+        pieces, end = [], 0
+        for m in hits:
+            pieces.append(payload[end:m.start()])
+            end = m.end()
+        pieces.append(payload[end:])
+        chunks = render('\0'.join(pieces)).split('\0')
+        if len(chunks) == len(pieces):
+            overrides[pos] = chunks[0] + ''.join(
+                values[m[0]] + suffix for m, suffix in zip(hits, chunks[1:]))
+    if joined:
+        matches = [m for m in matches if m.span() not in removed] + joined
+        matches.sort(key=lambda m: m.start())
+    return matches
 
 
 def _reviewed_inflections(text, local_rules, format_type):
@@ -2342,6 +2419,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     def render_local(payload):
         return _render_localized_payload(payload, local_rules, finalized, reviewed, escape)
 
+    if matches and reviewed_local_decompositions and assignment_edition == 'current':
+        matches = _local_noun_context(text, matches, overrides, local_rules, format_type, render_local)
     text, localized = _capture_marker_spans(
         text, matches, _marker_tokens(local_tokens, '@', source, used), render_local, overrides,
     )
