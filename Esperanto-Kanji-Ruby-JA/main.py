@@ -270,6 +270,7 @@ def convert_submitted_text(
         bundled_path and editions.supports_reviewed_local_decompositions(bundled_path)
     )
 
+    _protected_overlay_forms = set()
     if bundled_path:
         try:
             _ov = _overlay
@@ -283,6 +284,8 @@ def convert_submitted_text(
             if _ov_entries:
                 # 自作JSONモードは形式が不明のため補正オーバーレイ(HTML)は適用しない
                 replacements_final_list = _ov.merge_overlay(replacements_final_list, _ov_entries)
+                if assignment_edition == "current":
+                    _protected_overlay_forms = {entry[0].strip() for entry in _ov_entries}
                 st.info(f"語根分解の品質補正データ {len(_ov.load_corrections(DATA_DIR))} 件を自動適用中です（**操作は不要**。内容は「語根分解の手動補正」ページで確認・編集できます）。")
         except Exception:
             pass  # オーバーレイは任意機能。失敗しても通常の置換は継続する。
@@ -329,6 +332,10 @@ def convert_submitted_text(
         _auto_strip_pure = (selected_option == "✂️ 漢字化・純粋置換（タグなしテキスト）")
         correction_edition = assignment_edition if bundled_path else "current"
         _auto = _ovx.auto_overlay_entries(processed_text, DATA_DIR, _afmode, correction_edition)
+        # An @ span can trigger a second pass for the same word elsewhere.
+        # Keep corrections actually applied above, including their case variants.
+        if _auto and _protected_overlay_forms:
+            _auto = [entry for entry in _auto if entry[0].strip() not in _protected_overlay_forms]
         if _auto and _auto_strip_pure:
             import re as _re_af
             _auto = [[o, _re_af.sub(r"</?ruby>", "", _re_af.sub(r"<rt[^>]*>.*?</rt>", "", n, flags=_re_af.DOTALL | _re_af.IGNORECASE), flags=_re_af.IGNORECASE), ph] for o, n, ph in _auto]
