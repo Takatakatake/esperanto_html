@@ -1878,13 +1878,14 @@ _LOCAL_CUT_NOUN = re.compile(
     r"oj?n?|@transportado@(?:n|jn?)|(?:@trans@@port@|@transport@)@adoj?n?@)(?![\w@%’'‐‑-])", re.I)
 _LOCAL_PHRASE_NOUN = re.compile(
     r"(?<![\w@%’'‐‑-])(?:transport(?:ad)?(?:oj?n?)?|maldikulet(?:oj?n?)?|"
-    r"selekton|senhavon)(?![\w@%’'‐‑-])", re.I)
+    r"selekton|senhavon|vid(?:is|us))(?![\w@%’'‐‑-])", re.I)
 
 
 def _local_noun_context(text, matches, overrides, local_rules, format_type, render):
     """Use existing local atoms in reviewed contexts; keep every other span."""
     spans = {m.span() for m in matches if m.start() not in overrides}
     targets, groups, phrases = {}, [], []
+    verbs = set()
     for m in _LOCAL_CUT_NOUN.finditer(text):
         parts = [p.span() for p in AT_PATTERN.finditer(text, *m.span())]
         word = m[1].replace('@', '')
@@ -1909,11 +1910,32 @@ def _local_noun_context(text, matches, overrides, local_rules, format_type, rend
                     (not m.start() and mark.start() and _JOINED_ROOT.match(text[mark.start()-1]))
                     or (m.end() == len(payload) and _JOINED_ROOT.match(text, mark.end()))):
                 continue
-            targets[word] = re.sub('oj?n?$', '', word.lower())
+            if word.lower() in ('vidis', 'vidus'):
+                verbs.add(word)
+            else:
+                targets[word] = re.sub('oj?n?$', '', word.lower())
             hits.append(m)
         if hits:
             phrases.append((mark.start(), payload, hits))
     values = _render_nouns(targets, local_rules, format_type, marked=True)
+    if verbs:
+        # A bare @vidis@ is vid + is, not vi + dis. Likewise for vid + us
+        # versus the fish idus. Keep explicit cuts and the local glosses.
+        atoms = {root: value for root, value, _ in local_rules
+                 if root.lower() in ('vid', 'is', 'us')}
+        for word in verbs:
+            root, ending = word[:3], word[3:]
+            if root not in atoms:
+                continue
+            tail = ending
+            if format_type == 'HTML格式_Ruby文字_大小调整':
+                # Some dictionaries have only lower-case verb endings.
+                gloss = atoms.get(ending.lower())
+                if not gloss:
+                    continue
+                tail = atoms.get(ending, gloss.replace('>' + ending.lower() + '<rt',
+                                                       '>' + ending + '<rt', 1))
+            values[word] = atoms[root] + tail
     removed, joined = set(), []
     for mark, parts, word in groups:
         if word in values:
