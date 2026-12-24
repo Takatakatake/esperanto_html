@@ -1918,8 +1918,8 @@ _TION_WORD = re.compile(r"(?<![\w@%’'‐‑-])(tion(?:[ao]j?n?|en?)?)(?![\w@%�
 # learner reading of naftol uses naft followed by literal chemical ol.
 _NAFT_STEMS = ('naftalen', 'naftalin', 'naftali', 'naften', 'naftol')
 _CHEMICAL_INFLECTION = re.compile(
-    r"(tion|naftil|naft|" + '|'.join(_NAFT_STEMS) + r")([ao]j?n?|en?)", re.I)
-# Prefer the independent stem naften to naft with a putative ending en.
+    r"(tion|naftil|naft(?!en$)|" + '|'.join(_NAFT_STEMS) + r")([ao]j?n?|en?)", re.I)
+# Plain naften is an independent stem. Preserve an explicit @naft@en cut.
 for _stem in ('naft',) + _NAFT_STEMS:
     for _ending in ('', 'o', 'on', 'oj', 'ojn', 'a', 'an', 'aj', 'ajn', 'e', 'en'):
         _LOCAL_INFLECTED[_stem + _ending] = ((_stem,), _ending)
