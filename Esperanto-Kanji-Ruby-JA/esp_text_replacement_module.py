@@ -1215,7 +1215,16 @@ _MARKED_CHEMICAL = re.compile(
 )
 
 
-_CHEMICAL_WORD = re.compile(_CHEMICAL_BOUNDARY.pattern + "|" + _MARKED_CHEMICAL.pattern, re.I)
+# In the PIV collocation naft/at/a acid/o use the existing chemical
+# at, never the passive participle. Leave separately marked @at@ alone.
+_NAFT_FORMS = re.compile(
+    r"(?<![\w@%’'‐‑-])(naft(?:an|ajn?|en(?:aj?n?|en?)?|aliojn))(?![\w@%’'‐‑-])", re.I)
+_NAFT_ACID = re.compile(r"(?<![\w@%’'‐‑-])(naftataj?n?)(?=[ \t]+acidoj?n?(?![\w@%’'‐‑-]))", re.I)
+_MARKED_NAFT_ACID = re.compile(
+    r"(?<![\w@%’'‐‑-])(?:@naftataj?n?[ \t]+acidoj?n?@(?![\w@%’'‐‑-])|"
+    r"(?:@naft@ataj?n?|@naftat@aj?n?|@naftataj?n?@)(?=[ \t]+acidoj?n?(?![\w@%’'‐‑-])))", re.I)
+_CHEMICAL_WORD = re.compile("|".join(p.pattern for p in (
+    _CHEMICAL_BOUNDARY, _MARKED_CHEMICAL, _MARKED_NAFT_ACID)), re.I)
 
 
 def _expand_chemical_marks(text, matches):
@@ -1905,7 +1914,15 @@ _LOCAL_INFLECTED = {
 # Bare tion is tio + n. With an additional nominal or adjectival
 # ending it is the chemical stem. Never infer either inside a longer root.
 _TION_WORD = re.compile(r"(?<![\w@%’'‐‑-])(tion(?:[ao]j?n?|en?)?)(?![\w@%’'‐‑-])", re.I)
-_CHEMICAL_INFLECTION = re.compile(r"(tion|naftil)([ao]j?n?|en?)", re.I)
+# Independent stems must not be split into naft + ale/ali/en. The
+# learner reading of naftol uses naft followed by literal chemical ol.
+_NAFT_STEMS = ('naftalen', 'naftalin', 'naftali', 'naften', 'naftol')
+_CHEMICAL_INFLECTION = re.compile(
+    r"(tion|naftil|naft|" + '|'.join(_NAFT_STEMS) + r")([ao]j?n?|en?)", re.I)
+# Prefer the independent stem naften to naft with a putative ending en.
+for _stem in ('naft',) + _NAFT_STEMS:
+    for _ending in ('', 'o', 'on', 'oj', 'ojn', 'a', 'an', 'aj', 'ajn', 'e', 'en'):
+        _LOCAL_INFLECTED[_stem + _ending] = ((_stem,), _ending)
 for _stem in ('tion', 'naftil'):
     for _ending in ('o', 'on', 'oj', 'ojn', 'a', 'an', 'aj', 'ajn', 'e', 'en'):
         _LOCAL_INFLECTED[_stem + _ending] = ((_stem,), _ending)
@@ -1942,6 +1959,15 @@ def _render_local_inflections(words, local_rules, format_type):
                 atoms[stem] = output_format(stem, label, format_type, widths)
         elif format_type == '替换后文字列のみ(仅)保留(简单替换)':
             atoms.update(dict.fromkeys(('naftil', 'Naftil', 'NAFTIL'), label))
+    if not annotated and 'naftol' in needed:
+        atoms.update({k: v for k, v, _ in local_rules if k.lower() == 'naft'})
+        for stem in ('naftol', 'Naftol', 'NAFTOL'):
+            if stem[:4] in atoms:
+                atoms[stem] = atoms[stem[:4]] + stem[4:]
+    if not annotated:
+        for root in needed.intersection(_NAFT_STEMS) - {'naftol'}:
+            for stem in (root, root.capitalize(), root.upper()):
+                atoms[stem] = stem
     if not annotated and 'tion' in needed:
         for stem in ('tion', 'Tion', 'TION'):
             atoms[stem] = stem
@@ -1992,7 +2018,7 @@ def _local_noun_context(text, matches, overrides, local_rules, format_type, rend
             continue
         # @tion@ and @tion@o can occur in the same input. Only override
         # this particular span, leaving any external letters untouched.
-        if payload.lower().startswith(('tion', 'naftil')) and not (
+        if payload.lower().startswith(('tion', 'naft')) and not (
                 mark.start() and _JOINED_ROOT.match(text[mark.start()-1])):
             tail = re.match(r"(?:[ao]j?n?|en?|jn?|n)(?![\w@%'’‐‑-])",
                             text[mark.end():mark.end()+4], re.I)
@@ -2455,7 +2481,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             matches = _at_enclosed_matches(text, [t for t, _ in skipped] if explicit_occurrences else ())
     if (matches and reviewed_local_decompositions and assignment_edition == "current"
             and any(mark in text.lower() for mark in ("@met@", "@et@", "@prop@", "@heks@",
-                                                       "@etan", "@propan", "@heksan", "@tujol"))):
+                                                       "@etan", "@propan", "@heksan", "@tujol", "@naft"))):
         expanded = _expand_chemical_marks(text, matches)
         if expanded != text:
             text = expanded
@@ -2727,6 +2753,28 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
             chemicals = {m[1] for m in terms if len(m[1]) > 4}
             inflections.update(_render_local_inflections(chemicals, local_rules, format_type))
             checked.extend(m for m in terms if m[1] in inflections)
+        if 'naft' in text.lower():
+            terms = [m for m in _NAFT_FORMS.finditer(text)
+                     if m[1].islower() or m[1].istitle() or m[1].isupper()]
+            inflections.update(_render_local_inflections({m[1] for m in terms}, local_rules, format_type))
+            checked.extend(m for m in terms if m[1] in inflections)
+        if 'naftat' in text.lower():
+            for match in _NAFT_ACID.finditer(text):
+                word = match[1]
+                if not (word.islower() or word.istitle() or word.isupper()):
+                    continue
+                if format_type == '替换后文字列のみ(仅)保留(简单替换)':
+                    result = '原油盐ᴬ' + word[6:]
+                elif format_type == 'HTML格式_Ruby文字_大小调整' or '汉字替换' in format_type:
+                    fmt, widths = _brief_ruby_formatter()
+                    labels = (('ナフタレンの略', '酸名') if format_type == 'HTML格式_Ruby文字_大小调整'
+                              else ('原油', '盐ᴬ'))
+                    result = (fmt(word[:4], labels[0], format_type, widths)
+                              + fmt(word[4:6], labels[1], format_type, widths) + word[6:])
+                else:
+                    continue
+                inflections[word] = result
+                checked.append(match)
         if checked:
             found.extend(checked)
             rendered.update(inflections)
