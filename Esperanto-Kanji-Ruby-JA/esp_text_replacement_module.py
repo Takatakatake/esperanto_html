@@ -1902,6 +1902,13 @@ _LOCAL_INFLECTED = {
     'vidis': (('vid',), 'is'),
     'vidus': (('vid',), 'us'),
 }
+# Bare tion is tio + n. With an additional nominal or adjectival
+# ending it is the chemical stem. Never infer either inside a longer root.
+_TION_WORD = re.compile(r"(?<![\w@%’'‐‑-])(tion(?:[ao]j?n?|en?)?)(?![\w@%’'‐‑-])", re.I)
+_CHEMICAL_INFLECTION = re.compile(r"(tion|naftil)([ao]j?n?|en?)", re.I)
+for _stem in ('tion', 'naftil'):
+    for _ending in ('o', 'on', 'oj', 'ojn', 'a', 'an', 'aj', 'ajn', 'e', 'en'):
+        _LOCAL_INFLECTED[_stem + _ending] = ((_stem,), _ending)
 for _prefix in ('re', 'antaŭ', 'antaŭ-'):
     for _ending in ('', 'i', 'as', 'is', 'os', 'us', 'u'):
         _LOCAL_INFLECTED[_prefix + 'vid' + _ending] = (
@@ -1923,6 +1930,21 @@ def _render_local_inflections(words, local_rules, format_type):
     needed = {part for word in words for part in _LOCAL_INFLECTED[word.lower()][0]}
     atoms = {k: v for k, v, _ in local_rules
              if k.lower() in needed or (annotated and k.lower() in tenses)}
+    # Use each language's existing notes. In Han output tion has no
+    # assignment, whereas naftil has a reviewed entry, distinct from
+    # explicitly asking for naft + il (the instrument suffix).
+    if not annotated and 'naftil' in needed:
+        labels, widths = _explicit_canonical_assignment_data({'naftil'})
+        label = labels['naftil']
+        if '汉字替换' in format_type:
+            from esp_replacement_json_make_module import output_format
+            for stem in ('naftil', 'Naftil', 'NAFTIL'):
+                atoms[stem] = output_format(stem, label, format_type, widths)
+        elif format_type == '替换后文字列のみ(仅)保留(简单替换)':
+            atoms.update(dict.fromkeys(('naftil', 'Naftil', 'NAFTIL'), label))
+    if not annotated and 'tion' in needed:
+        for stem in ('tion', 'Tion', 'TION'):
+            atoms[stem] = stem
     result = {}
     for word in words:
         roots, ending = _LOCAL_INFLECTED[word.lower()]
@@ -1954,6 +1976,7 @@ def _local_noun_context(text, matches, overrides, local_rules, format_type, rend
     spans = {m.span() for m in matches if m.start() not in overrides}
     targets, groups, phrases = {}, [], []
     inflected = set()
+    chemical_cuts = []
     for m in _LOCAL_CUT_NOUN.finditer(text):
         parts = [p.span() for p in AT_PATTERN.finditer(text, *m.span())]
         word = m[1].replace('@', '')
@@ -1967,6 +1990,23 @@ def _local_noun_context(text, matches, overrides, local_rules, format_type, rend
         payload = text[mark.start(1):mark.end(1)]
         if '\0' in payload:
             continue
+        # @tion@ and @tion@o can occur in the same input. Only override
+        # this particular span, leaving any external letters untouched.
+        if payload.lower().startswith(('tion', 'naftil')) and not (
+                mark.start() and _JOINED_ROOT.match(text[mark.start()-1])):
+            tail = re.match(r"(?:[ao]j?n?|en?|jn?|n)(?![\w@%'’‐‑-])",
+                            text[mark.end():mark.end()+4], re.I)
+            if re.match(r"@o@(?![\w@%’'‐‑-])", text[mark.end():mark.end()+4], re.I):
+                # @tion@@o@ is also an explicit cut after the chemical stem.
+                tail = text[mark.end()+1]
+            if tail:
+                whole = payload + tail[0]
+                mo = _CHEMICAL_INFLECTION.fullmatch(whole)
+                if mo and len(payload) >= len(mo[1]) and (
+                        mo[1].islower() or mo[1].istitle() or mo[1].isupper()):
+                    inflected.add(whole)
+                    chemical_cuts.append((mark.start(), whole, tail[0]))
+                    continue
         hits = []
         for m in _LOCAL_PHRASE_NOUN.finditer(payload):
             word = m[0]
@@ -1975,8 +2015,8 @@ def _local_noun_context(text, matches, overrides, local_rules, format_type, rend
                 continue
             if not word.isascii() and key not in _LOCAL_INFLECTED:
                 continue
-            if word == 'Manon' or (key == 'tion' and word == payload):
-                # A name and a separately requested alternate stem.
+            if word == 'Manon':
+                # A name.
                 continue
             # Permit a marked verb after the exact prefix, not a generic
             # suffix search in longer words or across explicit cuts.
@@ -1990,7 +2030,10 @@ def _local_noun_context(text, matches, overrides, local_rules, format_type, rend
                 if m.end() == len(payload) and _JOINED_ROOT.match(text, mark.end()):
                     continue
                 if not m.start() and mark.start() and _JOINED_ROOT.match(text[mark.start()-1]):
-                    if (key not in ('vidis', 'vidus') or not _LOCAL_VID_PREFIX.search(
+                    # An explicitly marked word can follow a paragraph number.
+                    numbered = (word == payload and key == 'tion' and
+                                text[mark.start()-1].isdecimal())
+                    if not numbered and (key not in ('vidis', 'vidus') or not _LOCAL_VID_PREFIX.search(
                             text, max(0, mark.start()-12), mark.start())):
                         continue
             if key in _LOCAL_INFLECTED:
@@ -2002,6 +2045,9 @@ def _local_noun_context(text, matches, overrides, local_rules, format_type, rend
             phrases.append((mark.start(), payload, hits))
     values = _render_nouns(targets, local_rules, format_type, marked=True)
     values.update(_render_local_inflections(inflected, local_rules, format_type))
+    for pos, whole, tail in chemical_cuts:
+        if whole in values and values[whole].endswith(tail):
+            overrides[pos] = values[whole][:-len(tail)]
     removed, joined = set(), []
     for mark, parts, word in groups:
         if word in values:
@@ -2662,6 +2708,25 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                     if m[1][:3] in prefixes and m[1][4:] in endings:
                         checked.append(m)
                         inflections[m[1]] = prefixes[m[1][:3]] + '-' + endings[m[1][4:]]
+        # The second pass can otherwise read tionon as tion + the fraction
+        # suffix on, or apply a chemical correction to pronouns elsewhere.
+        if 'tion' in text.lower():
+            terms = [m for m in _TION_WORD.finditer(text)
+                     if m[1].islower() or m[1].istitle() or m[1].isupper()]
+            stems = {m[1][:-1] for m in terms if len(m[1]) == 4}
+            if stems:
+                # Keep the ordinary (short) gloss of tio rather than importing
+                # the alternate gloss used for explicitly marked passages.
+                for old, new, _ in global_rules:
+                    if old in stems:
+                        stems.remove(old)
+                        suffix = 'N' if old.isupper() else 'n'
+                        inflections[old + suffix] = new + suffix
+                        if not stems:
+                            break
+            chemicals = {m[1] for m in terms if len(m[1]) > 4}
+            inflections.update(_render_local_inflections(chemicals, local_rules, format_type))
+            checked.extend(m for m in terms if m[1] in inflections)
         if checked:
             found.extend(checked)
             rendered.update(inflections)
