@@ -1997,359 +1997,12 @@ def _render_local_inflections(words, local_rules, format_type):
     return result
 
 
-# Reviewed complete words inside local passages. Each entry describes cuts,
-# never a translation. A leading ~ marks an unannotated ending or connector.
-# Keep the tables separate: one mode may already have the right reading.
-def _marked_cuts(entries):
-    output = {}
-    for entry in entries.split():
-        parts = entry.split('.')
-        word = ''.join(s.lstrip('~') for s in parts)
-        if word in output:
-            raise ValueError('duplicate local form: ' + word)
-        output[word] = parts
-    return output
-
-
-_MARKED_SHARED = _marked_cuts("""
-AL.IR.~O Akcept.iĝ.is Akr.~e.vid.~e Ali.~an Am.ant.~oj Am.ind.~a Apud.ul.in.~o Arb.ar.ist.~oj
-Aŭd.iĝ.is Bon.~an Civit.an.~an Dis.vast.iĝ.is Dolor.ant.~a Ek.sid.~u El.ir.~i En.paĝ.ig.~o
-Est.ant.~e Fond.iĝ.is Gast.ig.ant.~oj HAV.IG.AS Halt.ig.is Hav.ant.~e Hom.ar.an.ism.~on Ili.~an
-Inter.naci.lingv.~aj Kri.~oj Kun.sid.is Last.~a.temp.~a Last.~a.temp.~e Leg.ant.~e Mal.sam.~ajn
-Mal.san.~on Naz.tuk.~on Ne.kon.at.~a PATR.IN.~O PREZID.ANT.IN.~O PUP.~OJN Patr.in.et.~o Patr.in.~o
-Per.fort.~o Pluv.is Re.form.~i Re.memor.ig.as Re.ven.ant.~e Renkont.iĝ.~oj Rul.ant.~e Sen.dub.~e
-Skan.~u Sol.ec.~o Tas.~on Ten.ant.~e Termin.ar.~on Tim.ig.as Urb.~on VOJAĜ.EM.UL.~OJ Verk.ant.~e
-Vid.ebl.as Vintr.~on Virg.ul.in.~o Viv.ant.~e abund.~an adapt.it.~an adekvat.~an administr.~ajn
-aer.~on afer.~on afiŝ.~on ag.ad.~i ag.ad.~ojn ag.ant.~e ag.as ajl.er.~oj ajn.~an akompan.ant.ar.~on
-akr.~ajn aktiv.ul.in.~o aktual.~ajn akumul.iĝ.is akv.er.~oj akv.um.at.~a akv.~o.administr.ad.~on
-akv.~o.pren.ej.~on al.don.it.~a al.don.iĝ.as al.ir.~on al.iĝ.period.~o al.iĝ.~i al.iĝ.~on al.kur.is
-al.port.ig.as al.prem.is al.tir.is al.trud.~o ali.lok.~en alkohol.aĵ.~on alt.ec.~o alt.eg.~a
-alt.ig.is alt.valor.~ajn alt.valor.~an altar.~on am.at.in.~on am.at.~a am.cert.ig.~oj
-am.lingv.aĵ.~on amas.komunik.il.ar.~a amas.komunik.il.ar.~o ambici.~on amik.ec.~on amik.iĝ.em.~a
-amik.um.ant.~e amik.~ajn amuz.iĝ.is amuz.~ajn an.ar.~on anonc.~on anstataŭ.ig.~on antaŭ.juĝ.~on
-antaŭ.kongres.~on antaŭ.~ajn antaŭ.~an antikv.~ajn antikv.~an aparat.~on apart.~ajn aper.~on
-apud.~on ar.iĝ.is ar.~on aranĝ.~on arb.ar.~ojn arb.ar.~on are.~on arkiv.~on arme.~on
-art.~e.far.it.~ajn arĝent.~ajn asimil.iĝ.is atak.ant.~oj atent.ind.~an atent.~on atom.arm.it.~ajn
-atom.bomb.~ajn av.~oj av.~on avantaĝ.~on avert.~ajn aviad.il.~on aĝ.is aĝ.~on aŭtobus.~on
-aŭtomat.~an aŭtoritat.ec.~on babil.em.~on baldaŭ.~ajn balot.enket.~o ban.ej.~on ban.kuv.~o
-bank.sieĝ.~o bank.ĝir.~on bankrot.iĝ.is bat.~on baz.it.~an baz.~an bedaŭr.ind.is bel.ec.~on
-bel.ul.in.~on bend.~on best.et.~oj bibliotek.~on bier.um.ad.~on bier.~on bild.ig.as bild.iĝ.is
-bild.stri.ist.~on blu.~an bol.ig.is bomb.ad.~on bon.eg.~aj bon.fart.~on bon.gust.~ajn bon.~ajn
-bon.~an botel.et.~on bov.in.ar.~ojn bov.in.~on brak.~on brav.~an brik.~on bru.~an brul.ig.as
-brun.~an bulten.~on buter.~on buŝ.ig.as buŝ.~on cel.ant.~e cent.jar.iĝ.~on centr.~an cerb.um.ant.~e
-cert.ig.~i cert.iĝ.int.~e cert.iĝ.is cert.iĝ.~u cert.~an cigared.fum.~on civil.~an danc.~on
-dank.ad.~on dank.ind.~ajn dank.~on dat.re.ven.~o daŭr.ig.ant.~e daŭr.~i.pov.~an de.ir.ig.~o
-de.pend.ant.~an de.pend.os decid.it.~an decid.iĝ.is decid.~an degener.ig.is dek.kvar.~an
-dek.lingv.~ajn deklar.~on deklinaci.~on deleg.it.~on demand.~on desegn.ad.~on detal.ig.is detal.~an
-detal.~on dev.ig.ant.~e dev.ig.ant.~ojn dev.ig.as dev.ig.it.~a dev.ig.it.~aj dev.ig.it.~e dev.ig.os
-dev.ig.~o dev.ig.~u deviz.~on dezir.at.~an dezir.eg.as dezir.~on diabl.~an diabl.~on dialekt.~on
-diferenc.ig.as diferenc.~on dik.fingr.~on dik.iĝ.is diktator.~on dimanĉ.~an dimanĉ.~on diplom.~on
-dir.ad.is direkt.it.~an dis.aŭd.ig.~on dis.bat.int.~a dis.fal.is dis.ir.is dis.kon.ig.ad.~o
-dis.kur.eg.as dis.part.ig.it.~a dis.part.ig.~o dis.radi.iĝ.is dis.sem.it.~aj dis.volv.~on
-disonanc.~on dispon.ig.ant.~e divers.ec.~on divid.it.~an doktor.iĝ.is doktor.~ajn dokument.~on
-dolor.ig.~an dolor.~an dolor.~on dolĉ.ec.~on domin.~an don.it.~an dorm.ĉambr.~on drog.~on
-du.dek.~aj du.obl.~a.prez.~e du.semajn.~an du.tag.~an dub.~on dum.drink.~an dung.iĝ.~on
-dung.propon.~on ebl.ig.is ebl.us ec.~on eduk.ad.is eduk.~on edz.ig.is edz.in.ec.~on edz.in.iĝ.~i
-edz.in.iĝ.~u edz.iĝ.is edz.~on efik.~ajn efik.~on egal.ec.~on ek.el.don.is ek.est.as ek.ig.is
-ek.ir.ig.as ek.ir.is ek.kon.ind.~an ek.kon.is ek.kon.~i ek.leg.~i ek.mir.is ek.pens.is ek.plor.is
-ek.reg.is ek.rid.eg.as ek.sci.os ek.sci.~i ek.sid.as ek.son.is ek.uz.os ek.uz.~i ek.verk.is
-ekonomi.~an eks.edz.iĝ.~on eks.~ajn ekscit.iĝ.is ekskurs.~on eksplod.~ajn ekster.land.~en
-ekster.leĝ.~an ekster.ordinar.~an ekster.profesi.~an ekstrem.~an ekvilibr.~on ekzamen.~an
-ekzekuci.~on ekzempl.ig.is el.don.iĝ.~oj el.far.ad.~o el.ir.~o el.ir.~on el.labor.it.~an
-el.lit.iĝ.is el.met.is el.pens.ad.is el.pens.it.~aj el.star.~an el.ten.ant.~e el.ten.is el.ten.~i
-el.ter.ig.~i el.tir.aĵ.~on el.tir.is element.~on elit.~ajn elit.~on em.as em.ig.as em.is
-emancip.iĝ.~on en.am.iĝ.us en.buŝ.ig.is en.ir.is en.ir.os en.ir.~an en.konduk.~on en.loĝ.ebl.~ajn
-en.man.ig.is en.met.is en.miks.iĝ.is en.pens.iĝ.as en.pens.iĝ.is en.prem.~i en.profund.iĝ.is
-en.rul.iĝ.is en.urb.~a en.vagon.iĝ.is en.ven.~on energi.~on enigm.~an enorm.~ajn entrepren.~on
-enu.ig.~aj epizod.~on erar.~on esplor.~on esprim.it.~an est.ad.is est.ant.~e est.ig.as est.ig.is
-esting.iĝ.is estr.ar.an.~oj estr.ig.is etend.iĝ.is etern.~an etiked.~on evident.ig.is evolu.int.~an
-evolu.~on facil.iĝ.is fakt.~on fal.ig.as fal.ig.is fal.ig.~i fal.is fam.iĝ.is fam.~ajn fam.~on
-famili.~an famili.~on far.aĉ.as far.end.aĵ.~oj far.iĝ.is favor.~an feliĉ.ig.~aj feliĉ.~ajn
-fenestr.~on fer.voj.~on ferm.is ferm.it.~an ferm.iĝ.is fest.~o.tag.~on fi.kuraĝ.~on fid.~on
-fier.ind.~an fikci.~ajn fiks.it.~ajn fiks.iĝ.is fil.in.~oj fil.in.~on fin.aĵ.~on fin.int.~e
-fin.it.~a fin.iĝ.ant.~a fin.iĝ.as fin.iĝ.is fin.iĝ.ont.~a fin.iĝ.~o fin.konstru.iĝ.is financ.~ajn
-financ.~an fingr.ing.~on fingr.~on fiŝ.kapt.ad.~on flag.~on flav.~an flor.is flug.maŝin.~on foj.~an
-foj.~on foli.~on fond.int.~on fond.iĝ.is font.~on for.brul.ig.is for.don.is for.ig.as for.ig.is
-for.kamel.~i for.kur.eg.as for.kur.int.~e for.kur.~u for.pel.~on for.turn.~i for.ĵet.ad.~on
-form.it.~a form.it.~an form.iĝ.ant.~a fort.iĝ.is fortik.~an fragil.~an fragment.ig.as frat.ig.as
-frat.ul.in.~o frat.ul.in.~oj frat.~an freŝ.~an fum.ant.~a fum.cilindr.~on funkci.~on fuŝ.it.~ajn
-fuŝ.~an gajn.ig.as gajn.it.~ajn gal.~an gam.~on gap.is garanti.~on gast.ig.ant.in.~o gast.ig.is
-gast.preleg.ant.~o ge.am.ant.~oj ge.av.~oj ge.edz.iĝ.is ge.edz.iĝ.~on geni.ec.~on
-genr.~o.baz.at.~an gimnazi.~on glaci.iĝ.is glu.mark.~on gorĝ.~on gramatik.~ajn grand.ec.~on
-grand.eg.~aj grand.~an gras.ul.~on gratul.~on grav.eg.~aj grav.ul.~an grup.~on halt.ig.is
-harmoni.~an harmoni.~on hav.ant.~aj hav.ig.is hazard.~ajn haŭt.~on hejm.land.~ajn hejm.~an
-hel.ig.is help.ant.~on help.~an help.~on herb.aĉ.~on hered.aĵ.~on hered.~an hibrid.~an himn.~on
-histori.~an hom.ar.an.ism.~on hom.ec.~on hom.~ajn honest.~an hont.~o.vek.~an horloĝ.tur.~on
-humor.~on id.~on ident.ig.is ig.ant.~e ig.as il.et.~ojn imit.ant.~ajn imperi.~on import.it.~an
-impuls.~on in.~aj ind.~an indik.~on indiĝen.~ajn infan.ec.~on infan.et.~on infan.~an influ.~on
-inform.bank.~on inform.il.~on inform.~on iniciat.int.~on instal.ig.is instanc.~on instituci.~on
-instru.ant.~on instru.~on insult.~an intenc.~on inter.bat.iĝ.is inter.kon.at.iĝ.is
-inter.naci.ist.~oj inter.naci.~e inter.romp.~on interes.iĝ.is intern.~an intern.~en intervju.at.~on
-intim.~an invent.it.~an invest.ej.~on invest.~on iom.et.~a iom.post.iom.~an iom.~an ir.ad.as
-ir.ad.~on ir.ig.os ir.ig.~i ir.ont.~an ir.us itiner.~on iĝ.is iĝ.~on jar.cent.~on jar.dek.~oj
-jar.du.dek.~o jar.iĝ.~on jar.libr.~on jar.~an jen.~an jubile.~an jun.ul.ar.~a jun.ul.in.~o
-juĝ.ej.~an juĝ.ist.ar.~on juĝ.ist.~on kadavr.~on kadr.~on kalendar.~on kamera.~on kamp.ar.an.~o
-kamp.ar.~a kandel.~on kant.et.is kant.et.~on kant.ist.in.~o kant.ist.~o kant.ist.~oj kant.us
-kap.dolor.~on kap.ost.~oj kapt.~ajn karavan.~on karier.~on kaz.~on kaŭz.~on kern.~on klar.iĝ.is
-klar.~ajn klasik.~an kler.ig.ad.~on kler.ul.ar.~o klinik.~on klostr.~on kod.ig.~i koher.ec.~on
-kok.aĵ.~on kok.id.~an kok.~o.kri.is koleg.~on koler.ig.is kolomb.~on koloni.ig.is komedi.~on
-komenc.iĝ.is komenc.~on komerc.~an komfort.~on kompakt.~an kompani.~on kompleks.~ajn komplet.ig.is
-komplet.ig.~aj kompliment.~on kompren.em.~aj kompren.ig.is kompren.~on komun.ist.~aj komunik.ad.~on
-komunik.~on kon.at.iĝ.is kon.ig.is kon.ig.us konciz.~an konduk.ant.~ajn kondut.~on konfirm.it.~an
-kongres.~an kongres.~on konklud.~an konkret.~an konkurs.~on konserv.ad.~on konsider.ad.~on
-konsol.~on konspir.~ajn konstant.~ajn konstituci.~on konstru.ig.is konstru.~an kontent.ig.as
-kontent.ig.~e kontraŭ.krim.~an konvink.ad.is kor.tuŝ.~e korb.et.~on korb.~on koridor.~on korp.~an
-korp.~on kort.eg.~aj kosm.~an kosm.~o.spac.~o kresk.ant.~ajn kresk.~o.ĉel.~on kri.eg.is kri.~oj
-krim.ul.ar.~o kripl.ig.~aj kritik.~on krom.nom.as krom.pag.~on kruc.~o.sign.~on kuir.art.~ajn
-kuir.il.ar.~on kulp.ul.~on kult.~o.centr.~on kultur.~on kun.est.is kun.flos.ad.~on kun.form.iĝ.is
-kun.hav.ig.is kun.ir.is kun.iĝ.~on kun.labor.~ajn kun.met.~i kun.tekst.~ajn kun.ul.in.~aj
-kun.ul.in.~o kun.ul.~on kun.ven.ant.~oj kun.ven.ig.as kun.ven.~on kun.vojaĝ.ant.in.~o kurac.ad.~on
-kurac.ist.~an kurac.ist.~on kuraĝ.ig.~aj kuraĝ.~an kuraĝ.~on kurs.material.~on kutim.~an kutim.~on
-kuz.~on kvar.on.~e kvin.on.~on labor.ej.~on labor.fort.~on labor.grup.~on labor.il.~on
-labor.ist.in.~on labor.~on lac.ig.as lac.iĝ.~i land.iĝ.~oj land.lim.~on lang.~on las.ad.is
-last.~ajn last.~an laŭ.dev.~ajn laŭ.ir.as laŭ.kur.~i laŭ.plan.~e laŭt.~an lecion.~on led.~on
-leg.ant.~o leg.is leg.iĝ.is leon.~on lern.ant.in.~oj lern.ej.~on lern.ig.ad.~i lern.libr.~on
-leter.~on leĝ.~on li.~a.epok.~a li.~aj liber.ig.is liber.ig.~on liber.iĝ.is libr.~o.klub.~on
-lig.ant.~a lig.~on lign.aĵ.~an lign.~o.pec.~on lim.ig.is lingv.aĵ.~on lingv.instru.~an
-lingv.~o.instru.~an lingv.~o.lern.ad.~on lingv.~on lingvistik.~on lini.~ajn lini.~on lip.~ojn
-list.~on logik.~on lok.an.~on lok.~an long.eg.~aj long.iĝ.is long.iĝ.~on loĝ.ej.~on loĝ.lok.~on
-lud.ad.~on lud.iĝ.is lup.~ojn magistr.~an makler.aĵ.~on maksimum.~on mal.am.os mal.am.politik.~on
-mal.am.~e mal.amik.ec.~on mal.bel.is mal.ben.~on mal.bon.~ajn mal.bon.~on mal.dekstr.em.~a
-mal.dik.~an mal.ebl.~a mal.estim.~ajn mal.facil.ec.~on mal.facil.ig.as mal.feliĉ.~an mal.ferm.~i
-mal.fond.iĝ.is mal.fort.ec.~on mal.fort.ig.is mal.grand.ig.as mal.hel.~ajn mal.hel.~an
-mal.human.ec.~on mal.jun.ul.ej.~on mal.jun.ul.in.~o mal.jun.~an mal.just.aĵ.~on mal.kaŝ.is
-mal.klar.iĝ.is mal.komfort.~on mal.konstru.it.~an mal.kontent.ig.as mal.kontent.~on mal.konven.~an
-mal.larĝ.iĝ.is mal.lert.~an mal.lev.ant.~e mal.liber.ig.is mal.lum.~on mal.mol.okul.~a mal.mol.~on
-mal.nov.~an mal.ord.~o mal.pac.is mal.pak.is mal.permes.~on mal.plen.ig.is mal.plen.~an
-mal.pli.mult.~oj mal.proksim.iĝ.ant.~an mal.proksim.iĝ.is mal.proksim.~an mal.pur.ig.is
-mal.rapid.ig.is mal.regul.ec.~on mal.riĉ.ul.~on mal.sam.as mal.san.as mal.san.ul.ej.~on mal.san.~on
-mal.sat.ig.as mal.sek.ig.ant.~e mal.sek.~ajn mal.super.ec.~on mal.varm.~o mal.vast.ig.as
-mal.ver.aĵ.~ojn mal.ver.aĵ.~on mal.ver.~a mal.ver.~an mal.ver.~i mal.ver.ŝajn.~a mal.vigl.iĝ.is
-mal.ĝoj.~an mal.ĝust.~an mal.ŝat.~on manier.~on manĝ.aĵ.et.~oj manĝ.aĵ.~on manĝ.et.is manĝ.ig.is
-manĝ.~o.ĉambr.~on mastr.~an materi.~ajn material.~on matur.aĝ.~an matur.iĝ.is maŝin.labor.ej.~on
-maŝin.paf.il.~o maŝin.~an maŝin.~on medi.~on medicin.~ajn medikament.~on membr.ec.~on membr.iĝ.~on
-mens.~ajn merit.~o.krati.~an merkat.~on met.ant.~e met.it.~a metal.~an mez.epok.~an mez.lern.ej.~on
-mezur.~on mi.~a.opini.~e miel.monat.~on mild.ec.~on milit.aviad.il.~on mir.aĵ.~on mir.ig.is
-mir.ind.~an misi.ist.~on misi.~on mizer.~an mok.ant.~ajn mok.ant.~e mok.at.~a mok.~ajn mol.ig.~i
-mol.~aj mol.~ajn moment.~an mond.histori.~on mond.skal.~an mond.~an mond.~o.pac.~on mont.et.ar.~o
-mont.~o.flank.~on monument.~on morgaŭ.~an morgaŭ.~on mort.ig.ant.~o mort.ig.as mort.ig.int.~on
-mort.ig.is mort.ig.~aj mort.ig.~an mort.ig.~on mort.~ajn motor.~on mov.et.~ojn mov.iĝ.ant.~an
-mult.ig.as mult.lingv.~ajn mult.loĝ.ej.~an mult.obl.ig.as mult.~ajn mult.~on mur.~on muzik.il.~on
-naci.ec.~on najbar.~on nask.iĝ.is natur.~ajn naŭ.pint.~an ne.el.ĉerp.ebl.~ajn ne.ferm.it.~a
-ne.kapt.ebl.~an ne.kon.at.~aj ne.kon.at.~an ne.kon.at.~o ne.kultur.it.~an ne.ordinar.~an
-ne.pardon.ebl.~an ne.plen.um.ebl.~aj ne.reg.ist.ar.~an ne.rekt.~a ne.tuŝ.ebl.ul.~oj ne.vid.ebl.~e
-ne.ĝust.~an nebul.~an neces.eg.as neces.~an negoc.~on neĝ.~on ni.~a.epok.~e ni.~a.temp.~e ni.~ajn
-nobel.ul.in.~o nom.as nom.at.~aj nom.aĉ.~ojn nom.is nom.it.~aj nom.~on nombr.ad.~on not.ad.~on
-not.ind.~an nov.aĵ.~oj nov.fond.it.~an nov.ig.~an nov.jar.~ajn nov.~ajn nukle.~an nul.ig.as
-nul.ig.it.~a nul.ig.~o nul.~an nun.tem.~ajn nun.temp.~on observ.~on ofic.ej.~on ofic.ist.~on
-ofic.~on ok.~an okaz.aĵ.~on okaz.ig.as okaz.ont.~ajn okup.iĝ.is okup.~on oni.dir.~on onkl.in.~oj
-operaci.~on oportun.~on or.~ajn oranĝ.~on orator.~an ord.ig.is ord.ig.~an ordon.~on orel.~on
-orgen.lud.is original.~ajn ost.~aj pac.ist.~oj pacienc.~on pag.ant.~a pag.~on pak.aĵ.~on pak.is
-pal.iĝ.os pan.ej.~on panoram.~an paper.foli.ar.~oj paper.~on parlament.~an parol.ad.~on
-parol.em.~aj parol.son.~on part.~o.pren.ant.~ojn part.~o.pren.ant.~on pas.ig.is pas.ig.os
-pas.int.ec.~o pas.int.~aj pas.is pas.vort.~on past.~on pastr.~on patr.in.et.~o patr.in.~oj
-patr.in.~on patr.~an patr.~o.land.~o paĝ.ar.~oj paĝ.~on paŝ.~on pec.~on pen.ad.~o pens.ad.is
-pens.em.~e pens.ig.~a pens.is pens.~on pentr.ad.~on pentr.aĵ.~on per.fort.~a per.il.~o
-percept.ebl.~an perd.et.is persekut.~on persist.~ajn person.ec.~on perspektiv.~on pet.os
-pian.lud.~on pied.ir.as pied.ir.is pied.~an pied.~on pik.is pint.~on pip.~on plan.em.~a plan.it.~aj
-plast.~o.er.~oj plaĉ.~an plaĉ.~on plen.iĝ.is plen.um.it.~a plen.ŝip.~on plend.ant.~on plezur.~on
-pli.bon.ig.ad.~o pli.fort.ig.is pli.mult.~on pli.vast.ig.is pli.vast.iĝ.~on pli.ĝust.ig.is
-plor.ant.~a plor.eg.is plor.is plu.viv.ant.~oj plug.il.~on plug.~on plum.uj.~on plur.lingv.~an
-plur.~ajn pluv.~an poem.~on politik.~ajn politik.~an politik.~on polv.~on pom.~on popular.ig.as
-popular.iĝ.~ojn popular.iĝ.~on por.temp.~e pork.aĵ.~on port.~an post.kur.is post.mort.~ajn
-post.viv.ant.~oj pov.ant.~aj pov.ant.~e pozici.~on poŝt.kart.~on poŝt.mark.~on praktik.~an
-praktik.~on preciz.ig.~on preciz.~an preleg.ant.~o preleg.kun.ven.~on pren.ant.~e pret.iĝ.is
-preter.pas.is prezent.ad.is prezid.ant.in.~o pri.kant.~i pri.pens.ig.as pri.stud.~i pri.zorg.ant.~e
-printemp.~on privilegi.~an profesi.~on profund.ec.~on progres.ig.as proksim.iĝ.is proksim.ul.~on
-promen.ig.ant.~e promes.~on prononc.~on propagand.~an propagand.~on proporci.~on propr.ig.is
-protekt.at.~ajn publik.ig.as publik.iĝ.is publik.iĝ.~on pul.bazar.~on pup.rol.ul.~ojn pur.eg.~an
-pur.~ajn puŝ.iĝ.is rabat.~on raci.~on radik.~on rakont.~on rapid.iĝ.is raport.it.~ajn ras.ism.~on
-rat.~on re.ag.~o re.aktiv.ig.~on re.blu.iĝ.is re.bon.ig.~o re.distribu.~ajn re.ferm.as re.form.~on
-re.fort.ig.~e re.fortik.iĝ.is re.freŝ.ig.is re.honor.ig.ant.~e re.ir.is re.kon.it.~a re.kon.it.~aj
-re.konstru.iĝ.is re.kun.met.~i re.kuŝ.iĝ.is re.leg.~i re.pac.iĝ.~i re.pres.~on re.san.ig.as
-re.san.iĝ.is re.son.ig.is re.son.~an re.trov.iĝ.is re.trov.iĝ.~u re.turn.~e re.varm.ig.it.~an
-re.ven.ig.is real.iĝ.is real.~an reciprok.~ajn redakci.~on redakt.~an regul.ec.~on regul.~an
-reklam.~on rekord.~an rekt.~a.kor.~a renkont.int.~an renkont.iĝ.is respond.ec.~on
-rest.ad.dom.et.~on restaŭr.it.~an ret.paĝ.ar.~on ret.~ajn revoluci.ig.is rezult.int.~an rezult.~on
-reĝ.id.in.~o reĝ.~on reĝim.~on ricev.ad.is ricev.it.~ajn ricev.it.~an rid.eg.is rid.et.~i rid.ig.~e
-rid.ind.ec.~o rid.vek.~an rifuz.~on rigard.ad.is rigard.eg.is rigard.~on rilat.ad.~on rimark.~on
-ripar.ist.~on ripoz.ig.~aj ripoz.~on river.bord.~on riĉ.ec.~on riĉ.ul.in.~o rob.~oj rol.as
-rol.ul.~o rol.ul.~oj rol.~on rost.mark.~on rul.iĝ.is ruz.~ajn ruĝ.ig.as ruĝ.~ajn sak.et.~on
-salubr.~an salut.parol.~on sam.aĝ.ul.in.~oj sam.cel.an.~oj sam.signif.~ajn sam.tabl.ul.in.~o
-sam.~ajn san.ig.~aj san.ig.~e sang.~an sat.ig.~an sav.iĝ.is saĝ.~on sci.ant.~e sci.vol.em.ul.~oj
-sci.~on sek.ig.it.~aj sekret.ig.it.~ajn sekret.~ajn sekretari.in.~on sekretari.~an seks.~o.baz.~an
-sekur.~an sekv.ant.ar.~o sekv.ant.~a sekv.ant.~o sekv.ant.~oj sen.akv.~a sen.barier.~an
-sen.brid.~an sen.dent.~an sen.dorm.~an sen.dub.~a sen.dub.~e sen.esper.ig.~aj sen.help.~on
-sen.ig.is sen.kuraĝ.iĝ.is sen.lim.~a sen.ord.~e sen.pen.~e sen.pov.ig.~on sen.respond.~ajn
-sen.sci.~a sen.soif.iĝ.~i sen.sup.~a sen.sup.~an sen.vest.ig.is seri.~on serur.~on serĉ.il.~on
-setl.iĝ.is sever.~ajn sever.~an si.~a si.~a.flank.~e si.~a.temp.~a si.~a.temp.~e si.~ajn
-si.~n.dev.ig.~oj sid.iĝ.is sid.lok.~on sid.~an silent.ig.is simbol.~an simbol.~on simil.~ajn
-simil.~an simpl.ig.~on simpozi.et.~on simpozi.~on sistem.~on situaci.~on skatol.~on skrib.it.~ajn
-skrib.sistem.~on social.ist.~aj social.ist.~an social.~ajn societ.~on sol.ec.~a sol.ec.~on
-sol.ul.in.~oj sol.ul.in.~on solen.ec.~an solv.ebl.~ajn somer.~ajn son.is sonor.il.tur.~on sopir.~on
-sort.~on sorĉ.aĵ.~on specif.~ajn spert.~on spir.eg.~on spir.halt.ig.~e spir.~on spirit.~ajn
-spirit.~an sprit.ec.~on spur.~on staci.dom.~on star.ig.as stipendi.~on stomak.dolor.~on stomak.~ajn
-strang.ul.~on strang.~an strategi.~on strikt.~ajn struktur.~an stud.aĵ.~on stud.int.~oj stud.is
-sub.ir.os sub.met.as sub.met.iĝ.~i sub.met.iĝ.~on sub.met.~i sub.prem.is sub.tekst.ig.is
-sub.ten.~on sub.ter.ej.~on subvenci.~on sud.mar.~an sufer.ig.is sufer.~on sufiĉ.~ajn sufiĉ.~an
-sukces.~an suker.~on sulk.~on super.bazar.~on super.flu.~an super.varm.ig.as super.~an
-suplement.~ajn supoz.at.~an supr.~en.ir.ant.~e sur.kamp.~an sur.met.as sur.skrib.~on surpriz.iĝ.is
-suspekt.~ajn tag.~aj tag.~on talent.~an talisman.~on taŭg.~an te.~on teatr.aĵ.~on tegment.~on
-teknik.~ajn teks.aĵ.~on tem.~an tem.~on temp.~o.pas.ig.ad.~on temp.~on ten.ant.~e ten.it.~a
-tener.~ajn ter.an.~a ter.glob.~on ter.pec.~on termin.ar.~oj termin.~on terur.~an tez.~on tiam.~an
-tim.em.~aj tim.ig.ad.~o tim.ul.~on tir.ant.~e titol.iĝ.is tra.kur.as tra.kur.~i tra.pas.is
-tradici.~ajn traduk.ad.is traduk.ad.~on traduk.aĵ.~on traduk.it.~an trakt.ad.is trankvil.ec.~on
-trankvil.~on trans.don.iĝ.is trans.form.it.~aj trans.form.it.~an trans.form.iĝ.is trans.form.~i
-trans.ir.ig.is trans.ir.il.~on trans.ir.is trans.land.iĝ.is trans.lim.~a trans.lok.iĝ.is
-trans.mont.~en trans.pas.~i translaci.~on trejn.iĝ.is tri.dimensi.~an tri.monat.~an tri.~an
-trink.et.is trink.~on tro.ig.as tropik.~an trov.iĝ.is tub.ist.~oj turism.~an tut.aĵ.~on
-tut.land.~an tut.~an uj.~on ultra.son.~ajn unu.ig.as unu.op.ul.~oj unu.op.~ajn unu.~a.klas.~ajn
-unu.~a.vid.~e unu.~ajn urb.an.~o urb.~o.bild.~on urb.~o.feliĉ.ig.ant.~o urb.~ojn urĝ.~ajn
-util.ig.ad.~on util.ig.as util.ig.is util.~ajn uz.ad.~on uz.at.~ajn uz.int.~o uz.it.~an uz.~on
-vaku.~on valor.~ajn valor.~an varm.eg.~aj varm.eg.~o vast.eg.~aj vast.~an vek.iĝ.~on ven.ant.~aj
-vendred.~on vent.~on ver.dir.~e ver.simil.~an verd.~an verk.ant.~a verk.ant.~e verk.ant.~o
-vesper.manĝ.~on vest.~on veter.aĉ.~on vi.~a vi.~a.opini.~e vi.~an vibr.ig.is vic.patr.in.~on
-vic.prezid.ant.in.~o vid.ad.~on vid.ebl.as vid.ig.ant.~a vid.it.~an vid.iĝ.is vigl.ig.as vintr.~on
-vir.in.~an vir.in.~on viv.ant.~a viv.ant.~ajn viv.ec.~an viv.ig.as viv.kun.ul.in.~o viv.~on
-voj.aĉ.~on voj.et.~on voj.~on vojaĝ.ig.~on vojaĝ.~an vok.ant.~e volont.ul.as volont.ul.~ajn
-volont.ul.~an vort.~o.konstru.ad.~on vort.~o.proviz.~on vund.iĝ.is vund.~on zorg.ig.as zorg.~on
-Ĉe.est.ant.~oj Ĉia.spec.~aj ĉagren.iĝ.is ĉambr.~on ĉe.est.ant.ar.~on ĉe.est.ant.~oj ĉe.est.~on
-ĉef.sid.ej.~on ĉef.urb.an.~o ĉef.~on ĉi.kaz.~e ĉia.spec.~aj ĉia.spec.~ajn ĉifr.~on ĉirkaŭ.~an
-ĉiu.monat.~an ĉiu.tag.~an ĝarden.et.~on ĝarden.~on ĝen.ant.~ojn ĝen.iĝ.as ĝerm.~on ĝi.~ajn ĝi.~an
-ĝis.dat.~ajn ĝis.re.vid.is ĝis.re.vid.~on ĝoj.~an ĝoj.~on ĵur.is ŝaf.in.~o ŝaf.ist.~o ŝanc.~on
-ŝanĝ.iĝ.is ŝanĝ.iĝ.~on ŝat.at.~an ŝat.~on ŝi.~ajn ŝip.an.~oj ŝip.ar.~on ŝir.is ŝir.it.~e ŝir.iĝ.is
-ŝirm.ej.~on ŝlos.il.~on ŝrank.~on ŝtat.ul.~oj ŝu.~on ŝuld.~on
-""")
-_MARKED_GLOSS = _marked_cuts("""
-Abon.tarif.~o Akr.~e.flar.~e Atom.bomb.~aj Atom.bomb.~oj AĈET.EBL.AS Aŭd.ebl.as Don.is
-EST.ONT.EC.~O Ebl.as Est.ont.~e Et.~aj Iom.et.~e Las.ant.~e Leg.int.~e Mal.alt.~aj Mult.eg.~on
-Okup.iĝ.~i Prefer.ind.us Super.mez.lern.ej.an.~o Trans.pas.ant.~e Unu.iĝ.~i adapt.iĝ.~i ag.~ojn
-akv.~oj al.pren.it.~a ali.lok.~e ali.ul.~aj alt.iĝ.~i amuz.iĝ.~i anonc.at.~aj apart.ig.it.~aj
-aper.ig.it.~aj aranĝ.it.~aj arb.~oj arb.~ojn arest.it.~aj atend.ebl.as atom.bomb.~aj atom.bomb.~oj
-aĉ.~e batal.ant.~o batal.ant.~oj batal.em.~an best.eg.~o best.eg.~oj bezon.at.~aj blind.ul.~a
-blu.et.~aj bon.eg.~e bru.eg.~o bru.eg.~on brul.ig.it.~aj brun.ul.~a daŭr.ig.it.~aj decid.it.~aj
-detru.it.~aj difin.it.~aj dik.iĝ.~i diplom.ot.~aj direkt.iĝ.~i direktor.in.~o diskriminaci.it.~aj
-dispon.ebl.as don.is donac.it.~aj efektiv.ig.it.~aj ek.aŭd.is ek.loĝ.is ek.okup.iĝ.~i ek.trov.iĝ.~i
-eks.iĝ.~i eks.loĝ.ig.it.~aj el.don.at.~aj el.don.ist.~o el.don.iĝ.as el.kor.~e el.land.iĝ.~i
-el.turn.iĝ.~i em.us en.trud.iĝ.~i en.volv.iĝ.~i envi.at.~aj esprim.at.~aj esprim.it.~aj est.ont.~o
-establ.at.~aj eĥ.~o.lok.ig.~o fak.ul.~a fak.~ojn far.iĝ.~i fid.ind.~a fid.ind.~aj flav.iĝ.int.~aj
-fleg.ist.in.~o flor.vend.ej.~o for.brul.ig.it.~aj for.ig.it.~aj for.tranĉ.~o fort.eg.~e
-fort.ig.it.~aj glor.at.~aj grafit.ig.~o gras.iĝ.~u gvid.it.~aj hard.it.~aj harmoni.ig.it.~aj
-hejm.lok.~ojn hom.aĉ.~o hom.et.~o honor.ig.~o insul.eg.~o inter.ag.~oj inter.komunik.iĝ.~i
-inter.lig.it.~aj interes.iĝ.us interes.iĝ.~i invit.it.~aj ir.ant.~e iĝ.~i iĝ.~u jung.it.~aj
-kamp.ar.an.~on klar.ig.~oj klar.ig.~ojn klas.batal.ant.~aj kok.id.aĵ.~o kok.~ojn komisi.it.~aj
-kon.at.iĝ.~i kon.at.~aj koncentr.iĝ.~i koncern.at.~oj koncern.at.~ojn koncern.it.~aj konduk.it.~aj
-konstern.it.~aj konstru.it.~aj kontraŭ.princip.~e kre.it.~aj kred.ebl.as kuk.~ojn kuler.eg.~oj
-kun.fand.iĝ.~i kun.ul.~ojn kurac.ad.~o kurac.~aj kuraĝ.ig.~oj labor.eg.~o las.as laŭd.ant.~oj
-laŭt.leg.~i leg.int.~a leg.int.~e leg.it.aĵ.~oj lert.eg.~e lert.iĝ.~i lev.iĝ.~i leĝ.~oj lig.it.~aj
-lig.iĝ.~i lign.~o.ĉiz.it.~aj lim.ig.~ojn lit.tuk.~ojn lok.~ojn loĝ.dom.eg.~oj lu.dom.~oj lud.ant.~e
-lum.is mal.estim.at.~aj mal.hav.is mal.kovr.ig.os mal.kovr.is mal.kovr.~o mal.kovr.~oj
-mal.proksim.eg.~e mal.sam.~e mal.trankvil.iĝ.~u man.~aj marŝ.int.~a memor.iĝ.~i menci.it.~aj
-mez.lern.ej.an.~o mis.kopi.pren.is montr.iĝ.~i mult.eg.~on murd.at.~oj nask.it.~aj ne.fid.ind.~a
-neglekt.at.~aj nev.in.~o not.ant.~e okaz.ig.it.~aj okaz.ig.~oj okaz.int.~a okup.at.~aj okup.it.~aj
-orient.it.~aj ornam.it.~aj paf.ark.~o parol.at.~aj patron.ec.~o paĝ.~oj perd.it.~aj perfekt.iĝ.~i
-persekut.at.~aj pli.jar.iĝ.~i pli.part.~e por.blind.ul.~aj posed.at.~aj pra.ul.~ojn preciz.ig.~oj
-prem.at.~aj prepar.it.~aj preter.pas.ant.~o pri.trakt.us produkt.it.~aj profund.ig.~ojn
-profund.iĝ.~i publik.ig.it.~aj pur.ig.it.~aj rad.~ojn rapid.eg.~e re.bril.~o re.don.~i
-re.trankvil.iĝ.~i rid.ant.~e rigard.at.~aj rimark.it.~aj riĉ.ul.~aj rok.~ojn sat.iĝ.~i sav.is
-sen.branĉ.ig.it.~aj sen.iĝ.~i sen.rilat.ul.~a seĝ.~oj sid.ant.ar.~o sid.ant.~a sid.ant.~e
-signif.hav.~aj simpl.ig.it.~aj star.iĝ.~i super.bel.eg.~a taks.ant.~o ten.at.~aj tim.ind.~a
-tra.at.~aj trans.don.is trans.don.iĝ.ad.~o trans.lok.iĝ.~o trans.pren.it.~a tre.eg.~e trib.~oj
-trov.ant.~e trov.ebl.as trud.at.~aj turment.it.~aj turn.it.~aj unu.ec.ig.it.~a urb.eg.~oj
-urb.eg.~on uz.at.~aj uz.iĝ.us vest.it.~aj viktim.iĝ.~i vizit.at.~aj volont.ul.~aj voĉ.don.ant.ar.~o
-voĉ.don.ant.~oj ĉapel.it.~aj ŝat.at.~aj ŝlos.il.~aj
-""")
-_MARKED_HAN = _marked_cuts("""
-Ge.jun.ul.~oj Kok.in.~o Leg.as Leg.~o.libr.~o Lok.~aj Mal.bon.ul.~o Mal.obe.~i Nun.jar.~e Okaz.~e
-Plan.~i Plen.skal.~a Sub.ten.~u Urb.et.~o Util.ig.~i Val.~o Varb.ant.~oj Vast.~aj Vek.iĝ.int.~e
-Vintr.~a Vir.in.~a Vir.~oj akv.~o.fal.~o al.don.~u al.flu.as al.vok.as ali.nom.at.~a
-anim.pac.ig.il.~o apud.mar.~a bak.ej.~o bak.ej.~oj bal.~o bank.ofic.ist.~o baz.~o bon.ven.~aj
-car.~a datum.baz.~o dek.naŭ.jar.~a dek.ok.jar.~a dek.ses.jar.~a dek.unu.jar.~a demand.ant.~e
-dis.ŝir.as ek.fal.os ek.serĉ.is ek.ĵet.is el.send.~o.staci.~o en.miks.is fakt.~e fal.~o far.~e
-fer.~a for.ĵet.is for.ĵet.~i fot.it.~a ge.jun.ul.~ojn halt.ej.~oj ideal.ism.~e imag.it.~a
-jar.aĝ.~aj jar.~aj jar.~e kaz.~o kaz.~oj kial.~oj kio.~n kod.~o.romp.~o kok.in.~oj komand.ant.~o
-kuir.ist.in.~o kuir.it.~a kun.leg.ad.~o kvin.jar.~a lac.ig.~a last.jar.~e laŭ.leĝ.~e laŭ.okaz.~e
-leg.ord.~o libr.~o.leg.ad.~o lig.is mal.bel.~a mal.bel.~aj mal.ben.it.~a mal.bon.fart.~a
-mal.bon.fart.~o mal.bon.humor.~a mal.bon.~a mal.bon.ŝanc.~a mal.dik.~a mal.dis.volv.iĝ.int.~a
-mal.oft.aĵ.~o mal.oft.~aj mal.oft.~e mal.pac.~i mal.pez.~a mal.pez.~aj mal.pur.~aj mal.sam.is
-mal.sam.~aj mal.san.ul.ej.~o mal.san.ul.ej.~oj mal.san.ul.~oj mal.taŭg.iĝ.~o mal.util.~i
-mal.varm.ec.~o mal.varm.et.~a mal.varm.et.~e mal.varm.is mal.venk.os mal.vigl.~o miks.iĝ.as miks.~i
-mil.jar.~a mok.us mond.skal.~a mult.jar.~a naci.an.~oj naĝ.~i ne.far.ebl.~a ne.real.ig.ebl.~a
-ne.tru.ebl.~aj ne.ver.ŝajn.~a ne.vol.~e nun.~aj pag.is pak.et.~o parol.ig.os pen.us per.as pet.is
-pli.riĉ.ig.os pli.riĉ.iĝ.as plor.~i popol.ism.~o por.ĉiam.~aj port.os prefer.at.~a pri.plor.ind.~e
-prunt.vort.~oj re.kon.os re.kon.~o re.pag.is re.ven.~a re.ven.~i re.vid.~o re.viv.ig.~i risk.~i
-roman.verk.ist.~o romp.int.~a sak.fal.~o sek.~aj sen.per.~aj sen.ĉes.~e sfer.~o skal.~oj
-soci.klas.~o spic.~e spir.is sub.ten.~aj sub.ter.~a sub.ul.~o sub.vort.~oj sub.vort.~ojn
-super.ul.~e supr.aĵ.~a tem.as tem.us ten.us ter.an.~oj ter.~aj ter.~oj tim.as tim.em.~e tim.ul.~o
-tra.ir.~o tra.viv.aĵ.~oj tra.viv.ebl.~a traf.it.~e traf.~i trans.mar.an.~oj tri.~n unu.jar.~a
-unu.salt.~e util.ig.~i van.~aj var.~ojn varm.et.~a vek.~i ver.~aj ver.ŝajn.~a verk.ist.~oj vintr.~a
-vir.in.~a vir.in.~oj vir.in.~ojn vir.~aj viz.~o voj.et.~ojn vok.as vok.is vol.~e volont.ul.~e
-vort.~o.list.~o vort.~o.pri.labor.il.~o vort.~o.proviz.~o Ĉia.okaz.~e Ĉiu.jar.~e ĉagren.at.~a
-ĉas.teren.~oj ĉef.urb.~o ĉiu.jar.~a ĉiu.jar.~aj ĝem.as ĝen.~aj ĝen.~u Ĵur.~o ĵet.as ŝi.~a
-ŝi.~a.opini.~e ŝov.at.~a ŝtel.ist.~oj
-""")
-_LOCAL_TOKEN = re.compile(r"(?<![\w@%’'‐‑-])[a-zĉĝĥĵŝŭ]+(?![\w@%’'‐‑-])", re.I)
-# amas (a heap) and vin (wine) are independent roots. Only interpret them
-# grammatically inside a single marked subject-verb-object construction.
-_LOCAL_LOVE = re.compile(
-    r"(?<![\w@%’'‐‑-])(?:mi|vi|li|ŝi|ĝi|ni|ili|oni)[ \t]+"
-    r"(?P<verb>am[aiou]s)[ \t]+(?P<object>(?:mi|vi|li|ŝi|ĝi|ni|ili|si)n)"
-    r"(?![\w@%’'‐‑-])", re.I)
-
-
-def _reviewed_marked_words(payload, left, right, annotated):
-    """Respect cuts across adjacent markers and outside an inflected stem."""
-    def joined(start, end):
-        return ((start == 0 and _JOINED_ROOT.match(left)) or
-                (end == len(payload) and _JOINED_ROOT.match(right)))
-
-    contextual = {}
-    for clause in _LOCAL_LOVE.finditer(payload):
-        if joined(*clause.span()):
-            continue
-        contextual[clause.start('verb')] = [clause['verb'][:-2], clause['verb'][-2:]]
-        contextual[clause.start('object')] = [clause['object'][:-1], '~' + clause['object'][-1:]]
-    extra = _MARKED_GLOSS if annotated else _MARKED_HAN
-    for token in _LOCAL_TOKEN.finditer(payload):
-        word = token[0]
-        parts = contextual.get(token.start()) or extra.get(word) or _MARKED_SHARED.get(word)
-        if parts and not joined(*token.span()):
-            yield token, parts
-
-
-def _render_marked_words(selected, local_rules, annotated):
-    """Use the loaded language's existing atoms, including their ruby layout."""
-    if not selected:
-        return {}
-    needed = {s for parts in selected.values() for s in parts if not s.startswith('~')}
-    values = {k: v for k, v, _ in local_rules if k in needed}
-    out = {}
-    for word, parts in selected.items():
-        pieces = []
-        for i, part in enumerate(parts):
-            if part.startswith('~'):
-                pieces.append(part[1:])
-            elif not annotated and i == len(parts) - 1 and part.lower() in ('as', 'is', 'os', 'us'):
-                pieces.append(part)
-            elif part in values:
-                pieces.append(values[part])
-            else:
-                break
-        else:
-            out[word] = ''.join(pieces)
-    return out
-
-
 def _local_noun_context(text, matches, overrides, local_rules, format_type, render):
     """Use existing local atoms in reviewed contexts; keep every other span."""
     spans = {m.span() for m in matches if m.start() not in overrides}
     targets, groups, phrases = {}, [], []
     inflected = set()
     chemical_cuts = []
-    selected = {}
-    annotated = format_type == 'HTML格式_Ruby文字_大小调整'
-    supported = (annotated or format_type == '替换后文字列のみ(仅)保留(简单替换)'
-                 or '汉字替换' in format_type)
     for m in _LOCAL_CUT_NOUN.finditer(text):
         parts = [p.span() for p in AT_PATTERN.finditer(text, *m.span())]
         word = m[1].replace('@', '')
@@ -2414,20 +2067,10 @@ def _local_noun_context(text, matches, overrides, local_rules, format_type, rend
             else:
                 targets[word] = re.sub('oj?n?$', '', key)
             hits.append(m)
-        if supported:
-            occupied = {hit.span() for hit in hits}
-            left = text[mark.start()-1] if mark.start() else ''
-            right = text[mark.end():mark.end()+1]
-            for token, parts in _reviewed_marked_words(payload, left, right, annotated):
-                if token.span() not in occupied:
-                    selected[token[0]] = parts
-                    hits.append(token)
-            hits.sort(key=lambda t: t.start())
         if hits:
             phrases.append((mark.start(), payload, hits))
     values = _render_nouns(targets, local_rules, format_type, marked=True)
     values.update(_render_local_inflections(inflected, local_rules, format_type))
-    values.update(_render_marked_words(selected, local_rules, annotated))
     for pos, whole, tail in chemical_cuts:
         if whole in values and values[whole].endswith(tail):
             overrides[pos] = values[whole][:-len(tail)]
@@ -3467,8 +3110,8 @@ def orchestrate_comprehensive_esperanto_text_replacement(
     placeholders_for_localized_replacement: List[str] , 
     replacements_final_list: List[Tuple[str, str, str]] , 
     replacements_list_for_2char: List[Tuple[str, str, str]] , 
-    format_type: str, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None
-    )-> str:
+    format_type: str, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None, capture_autofix=False
+    ):
     """
     複数の変換ルールに従ってエスペラント文を文字列(漢字)置換するメイン関数。
 
@@ -3644,6 +3287,10 @@ def orchestrate_comprehensive_esperanto_text_replacement(
         text = text.replace(placeholder, new)
     # Remove only the actual delimiters captured above, never literal markers
     # inside protected text or unrelated occurrences of the same payload.
+    # A local choice such as @sia@ can leave a leading bare consonant.
+    # Scan only the global pass for automatic fixes. At this point the
+    # protected spans are still opaque placeholders, including nested %...%.
+    scan = text if capture_autofix and localized_parts else None
     for token, rendered in localized_parts:
         text = text.replace(token, rendered)
     if (reviewed_local_decompositions and assignment_edition == "current"
@@ -3663,6 +3310,8 @@ def orchestrate_comprehensive_esperanto_text_replacement(
         text = re.sub(r"   ", "&nbsp;&nbsp;&nbsp;", text)  # 3つ以上の空白を変換
         text = re.sub(r"  ", "&nbsp;&nbsp;", text)  # 2つ以上の空白を変換
     
+    if capture_autofix:
+        return text, text if scan is None else scan
     return text
 
 # ================================
@@ -3672,13 +3321,13 @@ def process_segment(lines: List[str],
                     
     placeholders_for_skipping_replacements: List[str] , replacements_list_for_localized_string: List[Tuple[str, str, str]] , 
     placeholders_for_localized_replacement: List[str] , replacements_final_list: List[Tuple[str, str, str]] , 
-    replacements_list_for_2char: List[Tuple[str, str, str]] , format_type: str, reviewed_local_decompositions: bool = False, assignment_edition=None ) -> str:# orchestrate_comprehensive_esperanto_text_replacementの引数をそのまま持って来た。
+    replacements_list_for_2char: List[Tuple[str, str, str]] , format_type: str, reviewed_local_decompositions: bool = False, assignment_edition=None, capture_autofix=False):# orchestrate_comprehensive_esperanto_text_replacementの引数をそのまま持って来た。
 
     # 文字列のリストを結合してから置換処理を実行 linesには\nが含まれていない状態の文字列群が格納されている。
     segment = ''.join(lines)# 202502変更
     result = orchestrate_comprehensive_esperanto_text_replacement(
     segment, placeholders_for_skipping_replacements, replacements_list_for_localized_string, 
-    placeholders_for_localized_replacement, replacements_final_list, replacements_list_for_2char, format_type, reviewed_local_decompositions=reviewed_local_decompositions, assignment_edition=assignment_edition)# ここでメインの文字列(漢字)置換関数'orchestrate_comprehensive_esperanto_text_replacement'の実行!
+    placeholders_for_localized_replacement, replacements_final_list, replacements_list_for_2char, format_type, reviewed_local_decompositions=reviewed_local_decompositions, assignment_edition=assignment_edition, capture_autofix=capture_autofix)# ここでメインの文字列(漢字)置換関数'orchestrate_comprehensive_esperanto_text_replacement'の実行!
 
     return result
 
@@ -3687,7 +3336,7 @@ def parallel_process(text: str, num_processes: int ,
 
     placeholders_for_skipping_replacements: List[str] , replacements_list_for_localized_string: List[Tuple[str, str, str]] , 
     placeholders_for_localized_replacement: List[str] , replacements_final_list: List[Tuple[str, str, str]] , 
-    replacements_list_for_2char: List[Tuple[str, str, str]] , format_type: str, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None ) -> str:# orchestrate_comprehensive_esperanto_text_replacementの引数をそのまま持って来た。
+    replacements_list_for_2char: List[Tuple[str, str, str]] , format_type: str, reviewed_local_decompositions: bool = False, explicit_occurrences=(), assignment_edition=None, capture_autofix=False):# orchestrate_comprehensive_esperanto_text_replacementの引数をそのまま持って来た。
     """
     与えられた text を行単位で分割し、'process_segment' をマルチプロセスで並列実行した結果を結合。
     """
@@ -3700,7 +3349,7 @@ def parallel_process(text: str, num_processes: int ,
             placeholders_for_localized_replacement, replacements_final_list,
             replacements_list_for_2char, format_type,
             reviewed_local_decompositions=reviewed_local_decompositions,
-            explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition,
+            explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition, capture_autofix=capture_autofix,
         )
     if num_processes <= 1:
         # ここで「シングルコアで orche～ を直呼び」する
@@ -3711,7 +3360,7 @@ def parallel_process(text: str, num_processes: int ,
             placeholders_for_localized_replacement,
             replacements_final_list,
             replacements_list_for_2char,
-            format_type, reviewed_local_decompositions=reviewed_local_decompositions, assignment_edition=assignment_edition
+            format_type, reviewed_local_decompositions=reviewed_local_decompositions, assignment_edition=assignment_edition, capture_autofix=capture_autofix
         )
     
     lines = re.findall(r'.*?\n|.+$', text)# 202502変更 '\n'を末尾に残したまま分割。(split('\n')は、'\n'を消してしまう。)
@@ -3728,7 +3377,7 @@ def parallel_process(text: str, num_processes: int ,
             placeholders_for_localized_replacement,
             replacements_final_list,
             replacements_list_for_2char,
-            format_type, reviewed_local_decompositions=reviewed_local_decompositions, assignment_edition=assignment_edition
+            format_type, reviewed_local_decompositions=reviewed_local_decompositions, assignment_edition=assignment_edition, capture_autofix=capture_autofix
         )
 
     # 通常ケース: 行数が2以上
@@ -3743,9 +3392,11 @@ def parallel_process(text: str, num_processes: int ,
         results = pool.starmap(process_segment,
             [(lines[start:end],
                 placeholders_for_skipping_replacements,replacements_list_for_localized_string,placeholders_for_localized_replacement,
-                replacements_final_list,replacements_list_for_2char,format_type, reviewed_local_decompositions, assignment_edition)
+                replacements_final_list,replacements_list_for_2char,format_type, reviewed_local_decompositions, assignment_edition, capture_autofix)
                 for (start, end) in ranges])
     # 結果を結合
+    if capture_autofix:
+        return ''.join(x[0] for x in results), ''.join(x[1] for x in results)
     return ''.join(results)# 202502変更
 
 

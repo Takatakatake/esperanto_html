@@ -297,6 +297,10 @@ def convert_submitted_text(
         os.path.join(DATA_DIR, 'placeholders_localcapture.txt')
     )
 
+    # Explicit local roots should never trigger a correction elsewhere.
+    capture = bool(reviewed_local_decompositions and assignment_edition == "current"
+                   and "@" in text0 and "HTML" in format_type)
+    scan_options = {"capture_autofix": True} if capture else {}
     if use_parallel:
         processed_text = _engine.parallel_process(
             text=text0,
@@ -308,7 +312,8 @@ def convert_submitted_text(
             replacements_list_for_2char=replacements_list_for_2char,
             format_type=format_type,
             reviewed_local_decompositions=reviewed_local_decompositions,
-            explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition
+            explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition,
+            **scan_options,
         )
     else:
         processed_text = _engine.orchestrate_comprehensive_esperanto_text_replacement(
@@ -320,8 +325,13 @@ def convert_submitted_text(
             replacements_list_for_2char=replacements_list_for_2char,
             format_type=format_type,
             reviewed_local_decompositions=reviewed_local_decompositions,
-            explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition
+            explicit_occurrences=explicit_occurrences, assignment_edition=assignment_edition,
+            **scan_options,
         )
+    if capture:
+        processed_text, scan_text = processed_text
+    else:
+        scan_text = processed_text
 
     # 1パス目に「先頭1字孤立」過分解(子音1字の遊離: fero->f/er/o 等)があれば、
     # 自動補正を最優先でmergeして2パス目を描画(機構レベルで欠陥クラスを一掃)。
@@ -331,7 +341,7 @@ def convert_submitted_text(
         _afmode = "kanji" if selected_option in ("🈶 漢字化（漢字＋語根ルビ）", "✂️ 漢字化・純粋置換（タグなしテキスト）") else "ruby"  # sample_btn_marker
         _auto_strip_pure = (selected_option == "✂️ 漢字化・純粋置換（タグなしテキスト）")
         correction_edition = assignment_edition if bundled_path else "current"
-        _auto = _ovx.auto_overlay_entries(processed_text, DATA_DIR, _afmode, correction_edition)
+        _auto = _ovx.auto_overlay_entries(scan_text, DATA_DIR, _afmode, correction_edition)
         # An @ span can trigger a second pass for the same word elsewhere.
         # Keep corrections actually applied above, including their case variants.
         if _auto and _protected_overlay_forms:
