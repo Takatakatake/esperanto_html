@@ -471,12 +471,12 @@ _REVIEWED_WHOLE_FORM = re.compile(
     r"sporozo|urgener|"
     r"karduel|serin|elani|aeroplan|hidroplan|hidroaeroplan)([ao]j?n?|en?)@(?![\w@%'’])", re.I
 )
-# Plain 甲基 and 马栗 recover as kiras+baz and hipokaŝtan. Reuse the
-# independent readings only for the two complete current-edition nouns.
+# Keep the independent reading for hipokastano. Ordinary metilo now uses
+# the reviewed met/il labels in the learner dictionary.
 # Explicit splits, inflected compounds and annotations follow their own rules.
 _DISTINCT_NOUN_FORMS = {
     form: (form[:len(root)], form[len(root):])
-    for root in ('metil', 'hipokastan')
+    for root in ('hipokastan',)
     for ending in ('o', 'on', 'oj', 'ojn')
     for word in (root + ending,)
     for form in (word, word.capitalize(), word.upper())
@@ -1202,8 +1202,8 @@ _CHEMICAL_BOUNDARY = re.compile(
     r"2-@prop@(?:enil|anol)|1,2-@prop@andiol|izo@prop@(?:il(?:benzen)?|ol)"
     r")(?:[oa]j?n?|en?)(?![\w@%’'-])", re.I
 )
-# @met@ilo explicitly requests a split. Normal metilo and @metil@o
-# continue to use the independent methyl root.
+# @met@ilo explicitly requests the same split as ordinary metilo.
+# @metil@o continues to use the independent methyl root.
 _SPLIT_METHYL = re.compile(r"(?<![\w@%’'-])(@met@il)(?=[oa]j?n?(?![\w@%’'-]))", re.I)
 _PROP_PREFIX = re.compile(r"(?<![\w@%’'-])(@prop@)(?![\w@%’])", re.I)
 
@@ -2698,7 +2698,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.sort(key=lambda match: match.start())
     if (reviewed_local_decompositions and assignment_edition == 'current'
             and (format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type)
-            and ('metilo' in text.lower() or 'hipokastano' in text.lower())):
+            and 'hipokastano' in text.lower()):
         matches = list(_DISTINCT_NOUN_WORD.finditer(text))
         nouns = {m[1]: _DISTINCT_NOUN_FORMS[m[1]] for m in matches}
         if nouns:
