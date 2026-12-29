@@ -2875,7 +2875,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                                  and placeholder.strip().startswith('$911'))
                     normal_matches = [match for match in normal_matches
                                       if match.end() <= manual.start() or match.start() >= manual.end()
-                                      or (generated and (match[1] in _KYOTO_FOREIGN or match[1] in inflections)
+                                      or (generated and (match[1] in _KYOTO_FOREIGN or match[1] in inflections
+                                                          or match.start() in but_positions)
                                           and match.start() <= manual.start() and manual.end() <= match.end())]
             if not normal_matches:
                 break
