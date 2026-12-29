@@ -768,6 +768,42 @@ _ISOLATED_GLOSSES = {
 _JOINED_ROOT = re.compile(r"[\w@%'\u2019\u0300-\u036f\u2010\u2011-]")
 
 
+# Only a separate numeric prefix, or an explicitly split, reviewed compound.
+# Keep the noun readings of @di@o, @tetra@ojn and the independent @tetraon@.
+_NUMERIC_TAILS = {
+    "di": re.compile(r"(@?)(?:tionat|etil|metoksi)\1(?:[ao]j?n?)?", re.I | re.ASCII),
+    "tetra": re.compile(r"(@?)(?:tionat|gram)\1(?:[ao]j?n?)?", re.I | re.ASCII),
+}
+
+
+def _marked_numeric_glosses(text, matches, global_rules):
+    anchors = {}
+    for match in matches:
+        word = match[1]
+        tail = _NUMERIC_TAILS.get(word.lower())
+        if not tail or (match.start() and _JOINED_ROOT.match(text[match.start() - 1])):
+            continue
+        if _JOINED_ROOT.match(text, match.end()):
+            suffix = tail.match(text, match.end())
+            if not suffix or _JOINED_ROOT.match(text, suffix.end()):
+                continue
+        anchor = word + ("TIONAT" if word.isupper() else "tionat")
+        anchors.setdefault(anchor, []).append(match.start())
+    if not anchors:
+        return {}
+    # Reuse the numeric gloss and width of ditionat/tetrationat in this language.
+    result = {}
+    for key, rendered, _ in global_rules or ():
+        if key not in anchors:
+            continue
+        first, end, rest = rendered.partition("</ruby>")
+        if first.startswith(f"<ruby>{key[:-6]}<rt ") and rest.lower().startswith("<ruby>tionat<rt "):
+            result.update(dict.fromkeys(anchors.pop(key), first + end))
+            if not anchors:
+                break
+    return result
+
+
 def _marked_noun_overrides(text, matches, format_type):
     pure = format_type == '替换后文字列のみ(仅)保留(简单替换)'
     gloss = format_type == 'HTML格式_Ruby文字_大小调整'
@@ -2556,6 +2592,8 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                 matches = [m for m in matches if m.span() not in replaced] + list(selected)
                 matches.sort(key=lambda m: m.start())
                 overrides.update({m.start(): result for m, result in selected.items()})
+        if format_type == 'HTML格式_Ruby文字_大小调整':
+            overrides.update(_marked_numeric_glosses(text, matches, global_rules))
         overrides.update(_reviewed_atom_overrides(text, matches, format_type))
         overrides.update(_marked_noun_overrides(text, matches, format_type))
         overrides.update(_marked_paradigm_readings(text, matches, local_rules, format_type))
