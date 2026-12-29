@@ -2640,6 +2640,25 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         if format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type:
             reviewed.update(_current_trikromi_renderings(payloads, global_rules))
         if format_type == 'HTML格式_Ruby文字_大小调整':
+            # Four approved biological compounds reuse their ordinary gloss, in
+            # the requested language. Leave explicit @fag@ and @cit@ alone.
+            biological = {}
+            for word in payloads:
+                match = re.fullmatch(
+                    r'(bakteriofag|fagocit|antropofag|makrofag)([ao]j?n?|en?|i|[aiou]s|u)?',
+                    word, re.IGNORECASE)
+                if match:
+                    biological[word] = match[1]
+            if biological:
+                stems = set(biological.values())
+                forms = _finalized_global_renderings_for_exact_matches(stems, global_rules, stems)
+                for word, stem in biological.items():
+                    if stem not in forms:
+                        continue
+                    suffix = word[len(stem):]
+                    if suffix.lower() in ('as', 'is', 'os', 'us'):
+                        suffix = safe_replace(suffix, local_rules)
+                    reviewed[word] = forms[stem] + suffix
             reviewed.update(_current_sugar_renderings(payloads, global_rules))
             reviewed.update(_current_exam_renderings(payloads, global_rules))
             # The annotated noun has the correct personal suffix -ul-.
