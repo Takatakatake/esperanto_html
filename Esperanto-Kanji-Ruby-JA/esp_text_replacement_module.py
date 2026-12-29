@@ -1572,6 +1572,7 @@ _INFLECT_GLOSS = {
     'reprezentad': ('on', ('re', 'prezent', 'ad')),
 }
 _INFLECT_KANJI = {
+    'dudek': ('an', ('du', 'dek')),
     'psikanalizist': ('on oj ojn', ('psik', 'analiz', 'ist')),
     'dekokjarul': ('o on oj ojn', ('dek', 'ok', 'jar', 'ul')),
     'milionfoj': ('e', ('milion', 'foj')),
@@ -1581,6 +1582,9 @@ _INFLECT_KANJI = {
 }
 # Reviewed unassigned forms. For example, manga is not mang + a.
 _KANJI_UNMAPPED = frozenset("""
+pandemio pandemion pandemioj pandemiojn pandemia pandemiaj pandemian pandemiajn
+informatiko informatikon informatikoj informatikojn informatika informatikaj informatikan informatikajn
+magnata magnatan magnataj magnatajn ekscepta
 manĉura manĉuraj manĉurajn manĉure jutubo jutubon jutuboj jutubojn jutuba jutube\nblogon radarojn rokokon rokokojn mikadojn rubaŝka dojmis dojmos
 papalago papalagon papalagoj papalagojn kampuso kampuson kampusoj kampusojn
 mangao mangaon mangaoj mangaojn rojbos memeo memeon memeoj memeojn
@@ -2163,6 +2167,95 @@ def _local_noun_context(text, matches, overrides, local_rules, format_type, rend
     return matches
 
 
+# Only whole, unmarked words. Keep an isolated polo, the sport poloo and
+# every marked reading intact. A word may have two readings in one line.
+_KYOTO_SENSE_WORD = re.compile(
+    r"(?<![\w@%'’])"
+    r"(pol(?:oj?n?)|premi|jukata|boro|popo|mino|ĝiro|ĝiri|ĉelo)"
+    r"(?![\w@%'’])", re.I)
+_KYOTO_SENSES = {
+    "navigation": "航海",
+    "boron": "ホウ素",
+    "music": "ポップス",
+    "mine": "地雷・機雷",
+    "transfer": "振込",
+    "remit": "振り込む",
+    "room": "個室",
+    "cell": "加圧セル"
+}
+
+
+def _kyoto_sense_spans(text, format_type):
+    gloss = format_type == 'HTML格式_Ruby文字_大小调整'
+    plain = format_type == '替换后文字列のみ(仅)保留(简单替换)'
+    if not gloss and not plain and '汉字替换' not in format_type:
+        return {}
+    results = {}
+    for m in _KYOTO_SENSE_WORD.finditer(text):
+        word = m[1]
+        key = word.lower()
+        if not (word.islower() or word.istitle() or word.isupper()):
+            continue
+        if gloss != (key in ('boro', 'popo', 'mino', 'ĝiro', 'ĝiri', 'ĉelo')):
+            continue
+        left = text[max(0, m.start() - 90):m.start()].split('\n')[-1]
+        right = text[m.end():m.end() + 90].split('\n')[0]
+        if right.startswith(('-', '‐', '‑')) and key != 'premi':
+            continue
+        if left.endswith(('-', '‐', '‑')) and key != 'popo':
+            continue
+        if not gloss:
+            if key == 'premi':
+                if re.match(r'[-‐‑]ceremonioj?n?\b', right, re.I):
+                    if plain:
+                        results[m] = '奖'
+                    else:
+                        fmt, widths = _brief_ruby_formatter()
+                        results[m] = fmt(word, '奖', format_type, widths)
+            elif key == 'jukata':
+                if re.search(r'\bvestaĵojn?\s+kiel\s+$', left, re.I):
+                    results[m] = word
+            elif word.islower():
+                if (re.search(r'\b(?:koninda|infano de|sentas sin|la lasta estas|'
+                              r'kontribuon de|gastiganto (?:\w+ ){0,2}por|polinoj amas po)\s+$', left, re.I)
+                        or re.search(r'\b(?:[Ll]i|[Ŝŝ]i|[Pp]atro|[Ff]rato|Zamenhof) estas\s+$', left)
+                        or re.match(r'\s+vojaĝanta\b', right, re.I)
+                        or (key == 'polon' and re.search(r'\bkoncerne la\s+$', left, re.I)
+                            and re.match(r'\s+en [A-ZĈĜĤĴŜŬ]\w+\b', right))):
+                    results[m] = word
+            continue
+        sense = None
+        if key == 'boro':
+            if (re.search(r'\b(?:blua nuanco kaj la|ĉeesto de|kvanto de)\s+$', left, re.I)
+                    or re.search(r'\bB\s+$', left) and re.match(r'\s+donas la bluan\b', right, re.I)):
+                sense = 'boron'
+        elif key == 'popo':
+            if (re.search(r'\b[kj][-‐‑]$', left, re.I)
+                    or re.search(r'\bĵazo,\s*$', left, re.I)
+                    or re.match(r'\s+kaj rokenrolo\b', right, re.I)):
+                sense = 'music'
+        elif key == 'mino':
+            if (re.search(r'\btanko,\s*$', left, re.I) and
+                    (re.search(r'\bkanono,\s+tanko,\s*$', left, re.I)
+                     or re.match(r',\s*toksgaso\b', right, re.I))):
+                sense = 'mine'
+        elif key == 'ĝiro' and re.search(r'\bbanka\s+$', left, re.I):
+            sense = 'transfer'
+        elif key == 'ĝiri' and re.match(
+                r'\s+(?:(?:vian|la)\s+)?(?:subtenon|monon|pagon|donacon)\s+al\s+'
+                r'(?:la\s+)?(?:\w+-)?konto\b', right, re.I):
+            sense = 'remit'
+        elif key == 'ĉelo':
+            if re.search(r'\bfratulino\b[^.!?;]*\baparta\s+$', left, re.I):
+                sense = 'room'
+            elif re.match(r'\s+estas fermita ene de (?:\w+\s+)?hidraŭlikaj premiloj\b', right, re.I):
+                sense = 'cell'
+        if sense:
+            fmt, widths = _brief_ruby_formatter()
+            results[m] = fmt(word[:-1], _KYOTO_SENSES[sense], format_type, widths) + word[-1]
+    return results
+
+
 def _reviewed_inflections(text, local_rules, format_type):
     gloss = format_type == 'HTML格式_Ruby文字_大小调整'
     if not gloss and '汉字替换' not in format_type and format_type != '替换后文字列のみ(仅)保留(简单替换)':
@@ -2594,6 +2687,14 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                 overrides.update({m.start(): result for m, result in selected.items()})
         if format_type == 'HTML格式_Ruby文字_大小调整':
             overrides.update(_marked_numeric_glosses(text, matches, global_rules))
+            # Ordinary naŭto is a ninth. A marked naŭt has the nautical
+            # reading 航ᴺᴬ. Keep whole naŭtik and naŭtil entries independent.
+            for mark in matches:
+                if re.fullmatch(r'naŭt(?:oj?n?)?', mark[1], re.I):
+                    fmt, widths = _brief_ruby_formatter()
+                    overrides[mark.start()] = (
+                        fmt(mark[1][:4], _KYOTO_SENSES['navigation'], format_type, widths)
+                        + mark[1][4:])
         overrides.update(_reviewed_atom_overrides(text, matches, format_type))
         overrides.update(_marked_noun_overrides(text, matches, format_type))
         overrides.update(_marked_paradigm_readings(text, matches, local_rules, format_type))
@@ -2895,14 +2996,23 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                     compounds_found[word] = atoms[word[:-1]] + word[-1]
                     normal_matches.append(match)
             normal_matches.sort(key=lambda m: m.start())
-    but_positions = {}
+    occurrence_positions = {}
     if reviewed_local_decompositions and assignment_edition == 'current' and 'but' in text.lower():
         selected = _but_forms(text, global_rules, format_type)
         compounds_found.update({m[1]: result for m, result in selected.items()})
         # Two copies of butila in one line may have different senses.
-        but_positions = {m.start(): result for m, result in selected.items()}
+        occurrence_positions = {m.start(): result for m, result in selected.items()}
         normal_matches.extend(selected)
         normal_matches.sort(key=lambda m: m.start())
+    if reviewed_local_decompositions and assignment_edition == 'current':
+        readings = _kyoto_sense_spans(text, format_type)
+        if readings:
+            occupied = {m.start() for m in normal_matches}
+            for mark, value in readings.items():
+                if mark.start() not in occupied:
+                    normal_matches.append(mark)
+                    occurrence_positions[mark.start()] = value
+            normal_matches.sort(key=lambda m: m.start())
     # Do not pre-empt a longer explicit correction (including a legacy phrase
     # entry) by capturing a reviewed word inside its input span.
     if normal_matches:
@@ -2933,7 +3043,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
                     normal_matches = [match for match in normal_matches
                                       if match.end() <= manual.start() or match.start() >= manual.end()
                                       or (generated and (match[1] in _KYOTO_FOREIGN or match[1] in inflections
-                                                          or match.start() in but_positions)
+                                                          or match.start() in occurrence_positions)
                                           and match.start() <= manual.start() and manual.end() <= match.end())]
             if not normal_matches:
                 break
@@ -2945,7 +3055,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
     normal_renderings.update(reviewed_endings)
     normal_renderings.update(duck_fir)
     text, corrected = _capture_marker_spans(
-        text, normal_matches, _marker_tokens([], '@', source, used), normal_renderings.__getitem__, but_positions,
+        text, normal_matches, _marker_tokens([], '@', source, used), normal_renderings.__getitem__, occurrence_positions,
     )
     return escape(text), localized + corrected, skipped
 
