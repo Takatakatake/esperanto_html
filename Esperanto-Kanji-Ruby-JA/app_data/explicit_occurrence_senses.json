@@ -5,11 +5,11 @@
     {
       "sense_key": "nefrit.mineral",
       "root": "nefrit",
-      "display": "软玉ᴺ",
+      "display": "软玉",
       "edition": "current",
       "selection": "explicit_occurrence",
       "default_display": "肾ᴺ炎ᵀ",
-      "reserved_bare": "软玉",
+      "reserved_bare": "",
       "annotations": {
         "JA": "軟玉",
         "ZH": "软玉",

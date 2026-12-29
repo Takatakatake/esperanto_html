@@ -1580,6 +1580,30 @@ def _inflected_parts(*groups):
             for ending in endings.split()}
 
 
+# Complete ordinary forms only. Do not alter the connective vowel of
+# psik/o/logi, the number prefix bi, the conjunction tamen or marked spans.
+_IDENTIFIER_FORMS = {
+    'anter': ('an ajn', ('anter',)),
+    'fonet': ('o oj on ojn a aj an ajn e en', ('fonet',)),
+    'foni': ('an ajn en', ('foni',)),
+    'eki': ('a aj an ajn e en', ('eki',)),
+    'emu': ('a aj an ajn e en', ('emu',)),
+    'galag': ('ajn', ('galag',)),
+    'karpen': ('ajn', ('karpen',)),
+    'katalp': ('ajn', ('katalp',)),
+    'mant': ('an ajn en', ('mant',)),
+    'meli': ('aj ajn en', ('meli',)),
+    'tam': ('ajn', ('tam',)),
+    'tipul': ('ajn', ('tipul',)),
+    'kalam': ('en', ('kalam',)),
+    'filant': ('ajn', ('filant',)),
+    'kvasi': ('ajn', ('kvasi',)),
+    'arum': ('aj an ajn en', ('arum',)),
+    'fikari': ('ajn', ('fikari',)),
+    'biont': ('aj an ajn en', ('biont',)),
+    'feminist': ('ojn ajn', ('feminist',)),
+}
+_IDENTIFIER_ENDINGS = _inflected_parts(_IDENTIFIER_FORMS)
 _INFLECTED_GLOSSES = _inflected_parts(_INFLECT_BOTH, _INFLECT_GLOSS)
 _INFLECTED_HAN = _inflected_parts(_INFLECT_BOTH, _INFLECT_KANJI)
 
@@ -2137,6 +2161,15 @@ def _reviewed_inflections(text, local_rules, format_type):
                 nouns[word] = stem
                 matches.append(match)
             continue
+        elif regular and key in _IDENTIFIER_ENDINGS:
+            if _JOINED_ROOT.match(left) or _JOINED_ROOT.match(right):
+                continue
+            parts = _IDENTIFIER_ENDINGS[key]
+            if not gloss:
+                if parts == ('feminist',):
+                    parts = ('femin', 'ist')
+                elif parts == ('biont',):
+                    parts = ('bi', 'ont')
         elif regular and key in rules:
             parts = rules[key]
         elif not gloss and key == 'sendota' and regular:
@@ -2168,6 +2201,7 @@ def _reviewed_inflections(text, local_rules, format_type):
     if gloss:
         # Noun senses, as in their singular forms.
         noun_notes = {
+            'biont': '生物体',
             'drink': '飲む',
             'general': '将軍',
             'kaŝ': '隠す',
@@ -2195,6 +2229,15 @@ def _reviewed_inflections(text, local_rules, format_type):
                 atoms[part] = formatter(part, '百万', format_type, widths)
     result = {word: ''.join(atoms[s] for s in parts) + ending
               for word, (parts, ending) in selected.items() if all(s in atoms for s in parts)}
+    if not gloss:
+        # The learner split of biont is bi + ont (being), not the future
+        # participle. Preserve the two ordinary noun segments.
+        for word, (segments, ending) in selected.items():
+            if word in result and word.lower().startswith('biont') and len(segments) == 2:
+                bi, ont = segments
+                if bi.lower() == 'bi' and ont.lower() == 'ont':
+                    formatter, widths = _brief_ruby_formatter()
+                    result[word] = atoms[bi] + formatter(ont, '在ᴼ', format_type, widths) + ending
     result.update(_render_nouns(nouns, local_rules, format_type))
     return [m for m in matches if m[1] in result], result
 
