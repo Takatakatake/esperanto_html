@@ -2271,13 +2271,15 @@ _READING_NOTES = {
 }
 # Complete adjectival accusatives only. Use the ordinary nominative
 # split, keeping the final an / ajn outside of the ruby.
-_MEDICAL_NOTES = {
+_ADJECTIVE_NOTES = {
+    "cinar": ((5, "チョウセンアザミ", ""),),
     "fibrom": ((4, "繊維", ""), (2, "腫", "")),
     "lipom": ((5, "脂肪腫", ""),),
     "miom": ((4, "筋腫", ""),),
     "ostom": ((5, "骨腫", ""),),
 }
-_MEDICAL_SYMBOLS = {
+_ADJECTIVE_SYMBOLS = {
+    "cinar": ((5, "", "菊ᶜᴵ"),),
     "fibrom": ((4, "", "纤"), (2, "", "瘤ᴼᴹ")),
     "lipom": ((3, "", "脂ᴸᴵ"), (2, "", "瘤ᴼᴹ")),
     "miom": ((2, "", "肌"), (2, "", "瘤ᴼᴹ")),
@@ -2285,7 +2287,7 @@ _MEDICAL_SYMBOLS = {
 _READING_COMPOUND = re.compile(
     r"(?<![\w@%'’‐‑-])((mikrostruktur|taoism|motorcikl|ĥinuj|katalunlingvuj)oj?n?"
     r"|(deekster|iuspec)aj?n?|(reenir)(?:i|[aiou]s|u|oj?n?)"
-    r"|(hemolizin|vaginism)(?:[oa]j?n?|en?)|(fibrom|lipom)ajn|(miom)aj?n|(ostom)an)(?![\w@%'’‐‑-])", re.I)
+    r"|(hemolizin|vaginism)(?:[oa]j?n?|en?)|(fibrom|lipom|cinar)ajn|(miom)aj?n|(ostom)an)(?![\w@%'’‐‑-])", re.I)
 _READING_CONTEXT = re.compile(
     r"(?<![\w@%'’])((organ|magazen|plum|kanal|riz|versi)([oa]j?n?|en?))(?![\w@%'’‐‑-])", re.I)
 
@@ -2366,9 +2368,9 @@ def _reading_spans(text, format_type):
         word = m[1]
         if not (word.islower() or word.istitle() or word.isupper()):
             continue
-        medical = m[6] or m[7] or m[8]
-        if medical:
-            parts = (_MEDICAL_NOTES if gloss else _MEDICAL_SYMBOLS).get(medical.lower())
+        adjective = m[6] or m[7] or m[8]
+        if adjective:
+            parts = (_ADJECTIVE_NOTES if gloss else _ADJECTIVE_SYMBOLS).get(adjective.lower())
             if not parts:  # ostoman already uses the correct kanji.
                 continue
         else:
