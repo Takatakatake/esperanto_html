@@ -804,6 +804,50 @@ def _marked_numeric_glosses(text, matches, global_rules):
     return result
 
 
+# Match a complete marked stem, optionally with its ending. Do not
+# reinterpret phrases or adjacent, separately marked constituents.
+_COMPONENT_MARK = re.compile(
+    r"(fosfolipaz|lipaz|rinkocefal|sialore|sialogen|kardiograf|vaginism)([ao]j?n?|en?)?", re.I)
+_COMPONENT_SYMBOLS = {
+    "lipaz": ((3, "脂ᴸᴵ"), (2, "")),
+    "fosfolipaz": ((5, "磷ᶠᴼ"), (3, "脂ᴸᴵ"), (2, "")),
+    "rinkocefal": ((4, "嘴"), (1, ""), (5, "头ᶜ")),
+    "sialore": ((4, "唾"), (3, "")),
+}
+_COMPONENT_GLOSSES = {"sialogen": [[4, "唾液"], [1, ""], [3, "生成"]], "kardiograf": [[5, "心臓"], [1, ""], [4, "記す"]], "vaginism": [[8, "膣けいれん"]]}
+
+
+def _marked_component_readings(matches, format_type):
+    pure = format_type == "替换后文字列のみ(仅)保留(简单替换)"
+    gloss = format_type == "HTML格式_Ruby文字_大小调整"
+    if not (gloss or pure or "汉字替换" in format_type):
+        return {}
+    entries = _COMPONENT_GLOSSES if gloss else _COMPONENT_SYMBOLS
+    out = {}
+    for mark in matches:
+        word = mark.group(1)
+        match = _COMPONENT_MARK.fullmatch(word)
+        if not match:
+            continue
+        parts = entries.get(match[1].lower())
+        if not parts:
+            continue
+        pieces = []
+        pos = 0
+        for size, label in parts:
+            raw = word[pos:pos + size]
+            pos += size
+            if not label:
+                pieces.append(raw)
+            elif pure:
+                pieces.append(label)
+            else:
+                fmt, widths = _brief_ruby_formatter()
+                pieces.append(fmt(raw, label, format_type, widths))
+        out[mark.start()] = "".join(pieces) + word[pos:]
+    return out
+
+
 def _marked_noun_overrides(text, matches, format_type):
     pure = format_type == '替换后文字列のみ(仅)保留(简单替换)'
     gloss = format_type == 'HTML格式_Ruby文字_大小调整'
@@ -2185,6 +2229,143 @@ _KYOTO_SENSES = {
 }
 
 
+# Corrections for complete ordinary words only. Do not change the entries
+# for reen, uj, cikl, or any isolated root. The @ and % regions have
+# already been captured. A second copy of the same word may differ.
+_READING_PARTS = {
+    'mikrostruktur': ((5, '微細な', '微'), (8, '構造', '构')),
+    'deekster': ((2, '～から', '从'), (6, '~の外で', '外ᴱ')),
+    'iuspec': ((2, 'ある', '某u'), (4, '種類', '种ˢᴾ')),
+    'reenir': ((2, '', '再'), (2, '', '内'), (2, '', '往')),
+    'taoism': ((3, '', '道ᵀ'), (3, '', '主义')),
+    'motorcikl': ((5, '原動機', ''), (4, '車両', '')),
+    'ĥinuj': ((3, '中国人', ''), (2, '国', '')),
+    'katalunlingvuj': ((7, 'カタルーニャ', ''), (5, '言語', ''), (2, '圏', '')),
+}
+_READING_NOTES = {
+    "agency": "機関",
+    "journal": "機関誌",
+    "pen": "ペン",
+    "shop": "商店",
+    "channel": "チャンネル",
+    "rice": "米・ご飯",
+    "version": "版"
+}
+_READING_COMPOUND = re.compile(
+    r"(?<![\w@%'’‐‑-])((mikrostruktur|taoism|motorcikl|ĥinuj|katalunlingvuj)oj?n?"
+    r"|(deekster|iuspec)aj?n?|(reenir)(?:i|[aiou]s|u|oj?n?))(?![\w@%'’‐‑-])", re.I)
+_READING_CONTEXT = re.compile(
+    r"(?<![\w@%'’])((organ|magazen|plum|kanal|riz|versi)([oa]j?n?|en?))(?![\w@%'’‐‑-])", re.I)
+
+
+def _reading_hint(stem, left, right):
+    """Use positive cues for an alternate sense, in the same sentence only."""
+    def before(pattern):
+        return re.search(pattern + r"[ \t]*\Z", left, re.I)
+
+    def after(pattern):
+        return re.match(r"[ \t]*" + pattern, right, re.I)
+
+    if stem == 'organ':
+        if before(r"\b(?:administraj?|gvidaj?)n?"):
+            return 'agency'
+        if (before(r"\b(?:eldon(?:as|is|os|us|i|u)|redakt(?:as|is|os|ante|i))"
+                   r"(?:\s+(?:\w+an|la)){0,2}")
+                or before(r"\bmonataj?n?(?:\s+oficialan?)?")
+                or before(r"\b(?:numerojn?|numeron?)\s+de\s+(?:la\s+)?")
+                or (after(r'de\s+(?:JEI|TEJO|KLEG|UEA)\b') and
+                    (before(r'\bsur\s+la') or re.search(r'["«“]|\bn-ro\b', right, re.I)))
+                or (after(r'["«“]') and
+                    re.search(r'\b(?:subtitol\w*|artikolo\w*|publikiĝ\w*)\b', right, re.I))
+                or (after(r'(?:por|de)\s+(?:la\s+)?(?:\w+\s+){0,2}(?:organizoj|ligoj)\b')
+                    and re.search(r'\b(?:monata\w*|eldon\w*|organo\s+de\s+\w+)\b', left, re.I))
+                or (after(r'de\b.{0,35}\basocio\b')
+                    and (re.search(r'\b(?:jarkolekto\w*|numero\w*)\b', left, re.I)
+                         or re.search(r'\bn-ro\b', right, re.I)))):
+            return 'journal'
+    elif stem == 'kanal':
+        if (before(r'\b(?:video|jutub[oa]?|youtube|bilibili|televid[oa]?)[‐‑-]?')
+                or before(r'\b(?:paganta\s+)?membro\s+de\s+(?:tiu|la)')
+                and re.search(r'\b(?:vid[io]\w*|film\w*)\b', right, re.I)
+                or re.search(r'\b(?:jutubo|youtube|bilibili)\b', left, re.I)
+                and after(r'(?:komence\s+)?(?:cel\w*|publikig\w*|elsend\w*)\b')
+                or after(r'(?:entute\s+)?ricev\w*\b.{0,35}\bspektojn?\b')):
+            return 'channel'
+    elif stem == 'plum':
+        if (before(r'\b(?:papero[nj]*\s+kaj|krajone,?\s+jen)')
+                or after(r'(?:,\s*krajono|skribo|al\s+plumingo|por\s+(?:skribi|verki))\b')
+                or after(r'(?:\(vorto\)\s+)?estas\s+pli\s+forta\s+ol\s+(?:la\s+)?glavo\b')
+                or after(r'en\s+\w+\s+manon\s+por\s+(?:skribi|verki)\b')
+                or before(r'\birigi\s+la') and after(r'sur\b.{0,28}\bpapero\w*\b')
+                or before(r'\bskrib(?:i|as|is|os|us|u|ante)\s+per(?:\s+la)?')):
+            return 'pen'
+    elif stem == 'magazen':
+        if (after(r',\s*kiu\s+vendas\b')
+                or after(r'(?:(?:\w+\s+){0,5}montro[‐‑-]?fenestr\w*|'
+                         r'plen\w*\s+je\s+(?:\w+\s+)?aĉetantoj|,\s*["»”]?\s*la\s+fruktisto)\b')
+                or before(r'\b(?:aĉet(?:as|is|os|i|u)|butikum\w*)\s+en\s+(?:la|tiu)')):
+            return 'shop'
+    elif stem == 'riz':
+        if (before(r'\b(?:\w*kuir|\w*varmig|prepar|manĝ)(?:i|as|is|os|us|u|ante)'
+                   r'(?:\s+(?:la|tiun|tiujn))?')
+                or before(r'\bbazaj\s+manĝoj\s+kiel')
+                or after(r'(?:kiel\s+bazmanĝaĵo|(?:estis|estas|estos)\s+preparita|revarmigita[nj]*)\b')
+                or before(r'\bmanĝi\s+[\d ]+\s*kilogramojn?\s+da')
+                or before(r'\bpreni\s+la') and re.search(r'\bpoton?\b', right, re.I)):
+            return 'rice'
+    elif stem == 'versi':
+        if after(r'de\s+(?:la\s+)?(?:okazaĵo|evento|historio|rakonto|legendo)\w*\b'):
+            return None
+        if (before(r'\b(?:(?:inter)?ret|(?:\w+)?lingv|esperant|angl|german|franc|pol|japan|ĉin)a[jn]*')
+                or after(r'en\s+Esperanto\b')
+                or after(r'de\s+(?:la\s+)?(?:Google|ChatGPT|lingvomodelo|tradukilo)\b')
+                or before(r'\blaŭvica') and after(r'estis\s+prilaborita\b')):
+            return 'version'
+    return None
+
+
+def _reading_spans(text, format_type):
+    gloss = format_type == 'HTML格式_Ruby文字_大小调整'
+    plain = format_type == '替换后文字列のみ(仅)保留(简单替换)'
+    if not gloss and not plain and '汉字替换' not in format_type:
+        return {}
+    results = {}
+    for m in _READING_COMPOUND.finditer(text):
+        word = m[1]
+        if not (word.islower() or word.istitle() or word.isupper()):
+            continue
+        parts = _READING_PARTS[(m[2] or m[3] or m[4]).lower()]
+        if not parts[0][1 if gloss else 2]:
+            continue
+        chunks = []
+        start = 0
+        for length, note, glyph in parts:
+            end = start + length
+            if plain:
+                chunks.append(glyph)
+            else:
+                fmt, widths = _brief_ruby_formatter()
+                chunks.append(fmt(word[start:end], note if gloss else glyph, format_type, widths))
+            start = end
+        results[m] = ''.join(chunks) + word[start:]
+    if gloss:
+        for m in _READING_CONTEXT.finditer(text):
+            if not (m[1].islower() or m[1].istitle() or m[1].isupper()):
+                continue
+            stem = m[2].lower()
+            if stem != 'kanal' and m.start() and text[m.start() - 1] in '-‐‑':
+                continue
+            if m[3].lower()[0] != 'o' and stem not in ('plum', 'magazen'):
+                continue
+            left = re.split(r'[.!?;\r\n]', text[max(0, m.start() - 120):m.start()])[-1]
+            right = re.split(r'[.!?;\r\n]', text[m.end():m.end() + 94], 1)[0]
+            note = _READING_NOTES.get(_reading_hint(stem, left, right))
+            if note:
+                fmt, widths = _brief_ruby_formatter()
+                results[m] = fmt(m[2], note, format_type, widths) + m[3]
+    return results
+
+
 def _kyoto_sense_spans(text, format_type):
     gloss = format_type == 'HTML格式_Ruby文字_大小调整'
     plain = format_type == '替换后文字列のみ(仅)保留(简单替换)'
@@ -2698,6 +2879,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         overrides.update(_reviewed_atom_overrides(text, matches, format_type))
         overrides.update(_marked_noun_overrides(text, matches, format_type))
         overrides.update(_marked_paradigm_readings(text, matches, local_rules, format_type))
+        overrides.update(_marked_component_readings(matches, format_type))
         for mark, pattern in (("@met@", _SPLIT_METHYL), ("@prop@", _PROP_PREFIX)):
             if mark in text.lower():
                 matches, split = _reviewed_stem_spans(text, matches, global_rules, pattern)
@@ -3006,6 +3188,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.sort(key=lambda m: m.start())
     if reviewed_local_decompositions and assignment_edition == 'current':
         readings = _kyoto_sense_spans(text, format_type)
+        readings.update(_reading_spans(text, format_type))
         if readings:
             occupied = {m.start() for m in normal_matches}
             for mark, value in readings.items():
