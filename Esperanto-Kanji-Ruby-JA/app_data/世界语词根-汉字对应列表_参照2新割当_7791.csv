@@ -53,7 +53,7 @@ adekvat,适ᴬᴰ
 aden,腺ᴬ
 adenit,腺ᴬ炎ᵀ
 adenoidit,腺ᴬ似ᴼ炎ᵀ
-adenom,腺ᴬ瘤
+adenom,腺ᴬ瘤ᴼᴹ
 adenopati,腺ᴬ病ᴾᴬᴼ
 adenpati,腺ᴬ病ᴾ
 adept,徒ᴬ
@@ -476,7 +476,7 @@ angiit,脉ᴬᴺ炎ᵀ
 angil,鱼ᴬ
 angin,咽炎
 angiologi,脉ᴬᴺ学ᴸᴳ
-angiom,脉ᴬᴺ瘤
+angiom,脉ᴬᴺ瘤ᴼᴹ
 angiosperm,脉ᴬᴺ种ˢᴿ
 angl,angl
 anglikan,圣公
@@ -1554,7 +1554,7 @@ citosol,胞ᶜᵀ液ˢ
 citotrop,胞ᶜᵀ向ᵀ
 citoz,胞ᶜᶻ
 citr,琴ᶜ
-citrat,柑盐ᴬ
+citrat,柑ᶜᴵ盐ᴬ
 citrol,瓜ᶜ
 citron,柠ᶜ
 citronel,香茅
@@ -2284,7 +2284,7 @@ endokrinologi,内ᴱᴰ分泌学ᴸᴳ
 endomorfi,内ᴱᴰ形ᴹᴵ
 endoplasm,内ᴱᴰ浆
 endoskop,内ᴱᴰ镜ˢᴷ
-endosmoz,内渗
+endosmoz,内ᴱᴰ渗
 endosperm,内ᴱᴰ种ˢᴿ
 endoterm,内ᴱᴰ热ᵀ
 energi,能ᴱ
@@ -2348,7 +2348,7 @@ epipaleolitik,后ᴱ古ᴾ石ᴸᵀ纪
 episkop,主教
 epistol,信ᴱ
 epiteli,上皮
-epiteliom,上皮瘤
+epiteliom,上皮瘤ᴼᴹ
 epitet,修饰
 epitom,概ᴱ
 epizod,段ᴱᴾ
@@ -2497,7 +2497,7 @@ eŭpatori,菊ᴱᵁ̆
 eŭripterigi,龙ᴱ
 eŭritm,良ᴱ律ᴿ
 eŭrop,eŭrop
-eŭroparlament,欧议
+eŭroparlament,欧议会
 eŭropi,金ᴱᵁ̆
 eŭtanazi,安乐死
 eŭtrof,富养
@@ -2666,7 +2666,7 @@ fibr,纤
 fibrin,纤蛋白
 fibrinogen,纤蛋白生ᴳ
 fibrit,纤炎ᵀ
-fibrom,纤瘤
+fibrom,纤瘤ᴼᴹ
 fibroskop,纤镜ˢᴷ
 fic,藻ᶠᶜ
 fid,信ᶠ
@@ -3313,7 +3313,7 @@ granol,粒ᴳᴼ
 granul,粒ᴳᴺ
 granulocit,粒ᴳᴺ胞ᶜᴵ
 granulocitemi,粒ᴳᴺ胞ᶜᴵ血ᴱ
-granulom,粒ᴳᴺ瘤
+granulom,粒ᴳᴺ瘤ᴼᴹ
 grapfrukt,柑ᴳ
 grapl,钩ᴳ
 grapol,串
@@ -4882,7 +4882,7 @@ kondor,秃鹰ᴷᴺ
 kondr,软骨ᴷᴺ
 kondrektomi,软骨ᴷᴺ除ᴱᴷ
 kondrit,软骨ᴷᴺ炎ᵀ
-kondrom,软骨ᴷᴺ瘤
+kondrom,软骨ᴷᴺ瘤ᴼᴹ
 kondrostom,鱼ᴷᴰ
 konduk,导ᴷ
 kondukt,导ᴷᵀ
@@ -5633,7 +5633,7 @@ linĉ,私刑
 lip,唇
 lipid,脂ᴸᴾ
 lipoliz,脂ᴸᴵ解ᴸ
-lipom,脂ᴸᴵ瘤
+lipom,脂ᴸᴵ瘤ᴼᴹ
 lipoprotein,脂ᴸᴵ蛋白
 lir,琴ᴸ
 lirik,抒
@@ -5977,7 +5977,7 @@ melampir,草ᴹᴹ
 melan,黑ᴹ
 melanemi,黑ᴹ血ᴱ
 melankoli,郁ᴹ
-melanom,黑ᴹ瘤
+melanom,黑ᴹ瘤ᴼᴹ
 melas,糖蜜
 meleagr,火鸡
 meleagren,贝ᴹᴸ
@@ -6203,7 +6203,7 @@ minutator,分ᴹ具ᴬ
 miog,姜ᴹ
 miogal,地鼠ᴹ
 miokastor,鼠ᴹᵀ
-miom,肌瘤
+miom,肌瘤ᴼᴹ
 miop,近ᴹ
 miopati,肌病ᴾ
 mioz,缩瞳
@@ -6551,7 +6551,7 @@ neŭrokirurgi,神经ᴺᵁ̆外科i
 neŭrolept,安神
 neŭrolog,神经ᴺᵁ̆学家
 neŭrologi,神经ᴺᵁ̆学ᴸᴳ
-neŭrom,神经ᴺᵁ̆瘤
+neŭrom,神经ᴺᵁ̆瘤ᴼᴹ
 neŭropati,神经ᴺᵁ̆病ᴾ
 neŭropter,神经ᴺᵁ̆翅
 neŭrospor,神经ᴺᵁ̆胞子
@@ -6859,7 +6859,7 @@ ornitogal,草ᴼᴳ
 ornitolog,鸟ᴼ学家
 ornitologi,鸟ᴼ学ᴸᴳ
 ornitopod,鸟ᴼ足ᴾᴼ
-ornitorink,鸟ᴼ嘴
+ornitorink,鸟ᴼ嘴ᴿ
 orobank,草ᴼᴮ
 oronti,草ᴼᴼ
 ort,直角
@@ -6895,7 +6895,7 @@ ostit,骨炎ᵀ
 ostogen,骨生ᴳ
 ostogenez,骨源ᴳ
 ostologi,骨学ᴸᴳ
-ostom,骨瘤
+ostom,骨瘤ᴼᴹ
 ostopati,骨病ᴾ
 ostotomi,骨切ᵀᴹ
 ostr,蚌
@@ -7022,7 +7022,7 @@ papaŭ,木ᴾᴾ
 paper,纸
 papili,蝶
 papilion,蝶ᴾᴺ
-papilom,乳头瘤
+papilom,乳头瘤ᴼᴹ
 papir,纸草ᴾᴬ
 papirolog,纸草ᴾᴬ学家
 papirologi,纸草ᴾᴬ学ᴸᴳ
@@ -7810,7 +7810,7 @@ proviant,粮
 providenc,神ᴾ
 provinc,省ᴾ
 provincial,省ᴾᴸ
-provincialism,省主义
+provincialism,省ᴾ主义
 provirus,前ᴾᴼ毒ⱽᴿ
 proviz,供ᴾ
 provizor,暂
@@ -8579,7 +8579,7 @@ sfinglipid,蛾ˢ脂ᴸᴾ
 sfinks,人面狮
 si,己
 sial,硅铝
-sialogen,唾生ᴳ
+sialogen,唾ˢᴵ生ᴳ
 sibarit,享乐
 sibl,嘶ˢ
 sid,坐
@@ -9394,7 +9394,7 @@ teras,台ᵀ
 terat,畸
 teratogen,畸生ᴳ
 teratologi,畸学ᴸᴳ
-teratom,畸瘤
+teratom,畸瘤ᴼᴹ
 terbi,金ᵀᴮ
 terciar,三ᵀᶜ
 terebint,木ᵀᴿ
