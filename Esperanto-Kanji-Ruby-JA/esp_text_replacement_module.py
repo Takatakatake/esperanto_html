@@ -2406,6 +2406,52 @@ def _reading_spans(text, format_type):
     return results
 
 
+# Spellings stay separate from the reading of these unmarked occurrences.
+# A marked re+cit or kred+it remains under the caller's control.
+_KYOTO_CARD_OR_READING = re.compile(
+    r"(?<![\w@%'’‐‑-])(kreditkartoj?n?|recitas|romanigoj?n?)(?![\w@%'’‐‑-])", re.I)
+
+
+def _card_and_reading_spans(text, format_type):
+    gloss = format_type == 'HTML格式_Ruby文字_大小调整'
+    plain = format_type == '替换后文字列のみ(仅)保留(简单替换)'
+    if not gloss and not plain and '汉字替换' not in format_type:
+        return {}
+    spans = {}
+    for mark in _KYOTO_CARD_OR_READING.finditer(text):
+        word = mark[1]
+        if not (word.islower() or word.istitle() or word.isupper()):
+            continue
+        key = word.lower()
+        if key.startswith('kredit'):
+            if gloss:
+                fmt, widths = _brief_ruby_formatter()
+                spans[mark] = (fmt(word[:6], '[商]信用', format_type, widths)
+                               + fmt(word[6:10], 'カード', format_type, widths) + word[10:])
+        elif key == 'recitas':
+            # Keep the ordinary re+cit interpretation outside this recitation.
+            if (gloss and re.match(r'[ \t]*:', text[mark.end():mark.end() + 12])
+                    and re.search(r'\bmanon sur la bruston kaj[ \t]+$',
+                                  text[max(0, mark.start() - 64):mark.start()], re.I)):
+                fmt, widths = _brief_ruby_formatter()
+                spans[mark] = (fmt(word[:5], '暗唱する', format_type, widths)
+                               + fmt(word[5:], '現在形', format_type, widths))
+        else:
+            # Transcription of Chinese, not turning a work into a novel.
+            # Keep roman in Latin script, preserving the existing ig and ending.
+            right = text[mark.end():mark.end() + 72]
+            if not re.match(r'[ \t]+de[ \t]+la[ \t]+ĉina(?=[ \t]*($|[.,;:!?)\]\r\n])|[ \t]+(?:lingvo|sekvas)\b)', right, re.I):
+                continue
+            if plain:
+                spans[mark] = word[:5] + '使' + word[7:]
+            else:
+                fmt, widths = _brief_ruby_formatter()
+                stem = fmt(word[:5], 'ローマ字', format_type, widths) if gloss else word[:5]
+                spans[mark] = (stem + fmt(word[5:7], '化' if gloss else '使',
+                                          format_type, widths) + word[7:])
+    return spans
+
+
 def _kyoto_sense_spans(text, format_type):
     gloss = format_type == 'HTML格式_Ruby文字_大小调整'
     plain = format_type == '替换后文字列のみ(仅)保留(简单替换)'
@@ -3228,6 +3274,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.sort(key=lambda m: m.start())
     if reviewed_local_decompositions and assignment_edition == 'current':
         readings = _kyoto_sense_spans(text, format_type)
+        readings.update(_card_and_reading_spans(text, format_type))
         readings.update(_reading_spans(text, format_type))
         if readings:
             occupied = {m.start() for m in normal_matches}
