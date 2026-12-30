@@ -820,6 +820,7 @@ _COMPONENT_SYMBOLS = {
     "papilomoz": ((7, "乳头瘤ᴼᴹ"), (2, "症ᴼ")),
 }
 _COMPONENT_GLOSSES = {
+    "abiogenez": [[1, ""], [3, "生命"], [5, "発生"]],
     "sialogen": [[4, "唾液"], [1, ""], [3, "生成"]],
     "kardiograf": [[5, "心臓"], [1, ""], [4, "記す"]],
     "vaginism": [[8, "膣けいれん"]],
