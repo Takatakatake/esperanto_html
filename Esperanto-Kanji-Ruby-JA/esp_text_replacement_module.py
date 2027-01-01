@@ -1828,6 +1828,8 @@ _NOUN_HAN_PARTS = {
 _NOUN_PARADIGMS.update({
     'birg': (('birg',), 'ajn', 'ajn'),
     'kamemor': (('kamemor',), 'ojn', 'ojn'),
+    # Match the fruit before raviol in unmarked oblique and plural forms.
+    'graviol': (('graviol',), 'on oj ojn', 'on oj ojn'),
     # Prevent me + lampir (firefly) for the plural accusative of melampiro.
     'melampir': (('melampir',), 'ojn', 'ojn'),
     'gibon': (('gibon',), 'an aj ajn en', 'an aj ajn en'),
@@ -2412,6 +2414,76 @@ def _reading_spans(text, format_type):
             if note:
                 fmt, widths = _brief_ruby_formatter()
                 results[m] = fmt(m[2], note, format_type, widths) + m[3]
+    return results
+
+
+# Only whole, unmarked words. Preserve the chemical components pent, okt,
+# the sport polo and all ordinary notes that already match the intended sense.
+_KYOTO_FORM = re.compile(
+    r"(?<![\w@%'’‐‑-])(pent(?:as|is|os|us|u)?|mio|malnovpola|polinoj|polo|okt|areopologoj?n?)"
+    r"(?![\w@%‐‑-])", re.I)
+_KYOTO_AREA_NOTES = ('区域', '集合数', '学者')
+_KYOTO_OCTOBER = '１０月'
+
+
+def _kyoto_form_spans(text, format_type):
+    gloss = format_type == 'HTML格式_Ruby文字_大小调整'
+    plain = format_type == '替换后文字列のみ(仅)保留(简单替换)'
+    if not gloss and not plain and '汉字替换' not in format_type:
+        return {}
+    results = {}
+    for m in _KYOTO_FORM.finditer(text):
+        word = m[1]
+        key = word.lower()
+        if not (word.islower() or word.istitle() or word.isupper()):
+            continue
+        if gloss and not (key == 'okt' or key.startswith('areopolog')):
+            continue
+        left = text[max(0, m.start() - 70):m.start()].split('\n')[-1]
+        right = text[m.end():m.end() + 45].split('\n')[0]
+        if key == 'okt':
+            # English-style month/day/year, or "la 12a (~13a) de okt."
+            if not (re.match(r'\.?[ \t]+(?:0?[1-9]|[12][0-9]|3[01]),[ \t]+[12]\d{3}\b', right)
+                    or (right.startswith('.') and re.search(
+                        r'\b(?:0?[1-9]|[12][0-9]|3[01])a(?:[ \t]+\([~–-]?\d{1,2}a\))?[ \t]+de[ \t]+$',
+                        left, re.I))):
+                continue
+            parts = ((3, _KYOTO_OCTOBER if gloss else '十月'),)
+        elif key.startswith('areopolog'):
+            # Keep are + op + o, and read the specialist as in geo/log/o.
+            area, group, specialist = _KYOTO_AREA_NOTES if gloss else ('面ᴬ', '组', '学家')
+            parts = ((3, area), (2, group), (1, ''), (3, specialist))
+        elif key.startswith('pent'):
+            if key == 'pent' and not re.match(r"['’][ \t]+nenia\b", right, re.I):
+                continue
+            parts = ((4, '悔'),)
+        elif key == 'mio':
+            if not re.search(r'\bĉies[ \t]+unuopa[ \t]+$', left, re.I):
+                continue
+            parts = ((2, '我'),)
+        elif key == 'malnovpola':
+            parts = ((3, '反'), (3, '新'))
+        elif key == 'polinoj':
+            parts = ((3, ''), (2, '女'))
+        else:
+            # The demonym has no independent hanzi. Keep the quoted name.
+            if not (word == 'Polo' and re.search(r'\bnomu[ \t]+min[ \t]+‘$', left, re.I)
+                    and right.startswith('’')):
+                continue
+            results[m] = word
+            continue
+        chunks, pos = [], 0
+        for size, value in parts:
+            chunk = word[pos:pos + size]
+            if value:
+                if plain:
+                    chunk = value
+                else:
+                    fmt, widths = _brief_ruby_formatter()
+                    chunk = fmt(chunk, value, format_type, widths)
+            chunks.append(chunk)
+            pos += size
+        results[m] = ''.join(chunks) + word[pos:]
     return results
 
 
@@ -3342,6 +3414,7 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         readings = _kyoto_sense_spans(text, format_type)
         readings.update(_card_and_reading_spans(text, format_type))
         readings.update(_kyoto_note_spans(text, format_type))
+        readings.update(_kyoto_form_spans(text, format_type))
         readings.update(_reading_spans(text, format_type))
         if readings:
             occupied = {m.start() for m in normal_matches}
