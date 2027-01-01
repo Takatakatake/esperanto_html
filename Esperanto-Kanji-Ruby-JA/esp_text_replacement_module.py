@@ -890,6 +890,14 @@ def _marked_noun_overrides(text, matches, format_type):
                 or (stem == "otus" and re.match(r"(?:aj?n?|en?)(?![\w@%'’])", text[match.end():], re.I))):
             if not gloss or stem in _ISOLATED_GLOSSES:
                 targets[match.start()] = word
+        # The kanji tables also have em+an, op+on and chemical pent.
+        # An isolated @stem@i selects the verb. Leave bare and joined marks
+        # (including @pent@il and @pent@an) and existing glosses untouched.
+        elif (not gloss and stem in ("eman", "opon", "pent")
+              and not _JOINED_ROOT.match(left)
+              and text[match.end():match.end() + 1] in ("i", "I")
+              and not _JOINED_ROOT.match(text, match.end() + 1)):
+            targets[match.start()] = word
         elif (stem in _ISOLATED_ROOTS and not _JOINED_ROOT.match(left)
               and not _JOINED_ROOT.match(text, match.end())):
             targets[match.start()] = word
@@ -2493,10 +2501,18 @@ def _kyoto_form_spans(text, format_type):
 _KYOTO_NOTE_WORD = re.compile(
     # Also allow the attested hyphenated adjective post-sendependiĝan.
     r"(?:(?<![\w@%'’‐‑-])|(?<=(?<![\w@%'’‐‑-])post-)(?=sendependiĝan))"
-    r"((?a:sporangioj?n?)|sendepend(?:a[jn]?|e|ec(?:an?|on?)|iĝ(?:an|is|o))|"
+    r"((?a:amorfaj?n?|ateis[mt]oj?n?|esperante|reprezentado|reprezenteblaj)|"
+    r"(?a:sporangioj?n?)|sendepend(?:a[jn]?|e|ec(?:an?|on?)|iĝ(?:an|is|o))|"
     r"direktivoj|kolektivo|objektivaj?|organiziĝi|kunorganizis|organizanto|recitu)"
     r"(?![\w@%'’‐‑-])", re.I)
 _KYOTO_NOTE_PARTS = {
+    **{stem + ending + suffix: ((stem, note),)
+       for stem, ending, note in (('amorf', 'a', '無定形の'), ('ateism', 'o', '無神論'),
+                                  ('ateist', 'o', '無神論者'))
+       for suffix in ('', 'n', 'j', 'jn')},
+    'esperante': (('esper', '(を)希望する'), ('ant', '能動;継続')),
+    'reprezentado': (('reprezent', '描写する'), ('ad', '継続')),
+    'reprezenteblaj': (('reprezent', '表現する'), ('ebl', '可能')),
     **{'sporangi' + ending: (('sporangi', _COMPONENT_GLOSSES['sporangi'][0][1]),)
        for ending in ('o', 'on', 'oj', 'ojn')},
     'direktivoj': (('direktiv', '指令'),),
@@ -2530,6 +2546,28 @@ def _kyoto_note_spans(text, format_type):
         if not (word.islower() or word.istitle() or word.isupper()):
             continue
         key = word.lower()
+        # Disambiguate only within the same clause and occurrence. The
+        # language adverb and genuine re+prezent keep the default reading.
+        if key == 'esperante':
+            left = text[max(0, mark.start() - 48):mark.start()]
+            right = text[mark.end():mark.end() + 48]
+            if word != 'esperante' or not (
+                    (re.search(r',[ \t]+$', left)
+                     and re.match(r'[ \t]+(?:malfermi|pacon)\b', right))
+                    or (re.search(r'\bfirme[ \t]+$', left, re.I)
+                        and re.match(r'[ \t]+helpi\b', right))
+                    or (re.search(r'\btion,[ \t]+$', left, re.I)
+                        and re.match(r',[ \t]+ke\b', right))):
+                continue
+        if key == 'reprezentado':
+            right = text[mark.end():mark.end() + 80]
+            if not re.match(r'[ \t]+de[ \t]+[\w-]+[ \t]+en[ \t]+la[ \t]+'
+                            r'(?:esperanta[ \t]+)?gazetaro\b', right, re.I):
+                continue
+        if key == 'reprezenteblaj':
+            left = text[max(0, mark.start() - 48):mark.start()]
+            if not re.search(r'\btekstoj[ \t]+estu[ \t]+ĝuste[ \t]+$', left, re.I):
+                continue
         if key == 'recitu':
             # A sentence from memory, not a general instruction to cite again.
             left = text[max(0, mark.start() - 64):mark.start()]
