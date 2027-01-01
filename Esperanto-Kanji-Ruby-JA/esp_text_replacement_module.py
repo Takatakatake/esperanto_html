@@ -2493,10 +2493,12 @@ def _kyoto_form_spans(text, format_type):
 _KYOTO_NOTE_WORD = re.compile(
     # Also allow the attested hyphenated adjective post-sendependiĝan.
     r"(?:(?<![\w@%'’‐‑-])|(?<=(?<![\w@%'’‐‑-])post-)(?=sendependiĝan))"
-    r"(sendepend(?:a[jn]?|e|ec(?:an?|on?)|iĝ(?:an|is|o))|"
+    r"(sporangioj?n?|sendepend(?:a[jn]?|e|ec(?:an?|on?)|iĝ(?:an|is|o))|"
     r"direktivoj|kolektivo|objektivaj?|organiziĝi|kunorganizis|organizanto|recitu)"
     r"(?![\w@%'’‐‑-])", re.I)
 _KYOTO_NOTE_PARTS = {
+    **{'sporangi' + ending: (('sporangi', _COMPONENT_GLOSSES['sporangi'][0][1]),)
+       for ending in ('o', 'on', 'oj', 'ojn')},
     'direktivoj': (('direktiv', '指令'),),
     'kolektivo': (('kolektiv', '集団'),),
     'kunorganizis': (('kun', '共に'), ('organiz', '主催する'), ('is', '過去形')),
