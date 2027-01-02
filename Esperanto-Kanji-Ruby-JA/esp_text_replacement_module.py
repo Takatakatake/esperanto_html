@@ -841,6 +841,18 @@ _COMPONENT_MARK = re.compile(
     "(" + "|".join(dict.fromkeys((*_COMPONENT_SYMBOLS, *_COMPONENT_GLOSSES))) + r")([ao]j?n?|en?)?", re.I)
 
 
+# Only a complete, explicitly marked headword selects the independent sense.
+# Separate marks (e.g. @fek@@ul@), longer spans and ordinary words keep
+# their existing segmentation. No kanji or ordering rule is added here.
+_MARKED_HEADWORD_NOTES = {
+    "deism": "理神論",
+    "deist": "理神論者",
+    "epifenomen": "随伴現象",
+    "diafanoskopi": "透照法",
+    "fekul": "でんぷん",
+}
+
+
 def _marked_component_readings(matches, format_type):
     pure = format_type == "替换后文字列のみ(仅)保留(简单替换)"
     gloss = format_type == "HTML格式_Ruby文字_大小调整"
@@ -850,6 +862,10 @@ def _marked_component_readings(matches, format_type):
     out = {}
     for mark in matches:
         word = mark.group(1)
+        if gloss and word.isascii() and word.lower() in _MARKED_HEADWORD_NOTES:
+            fmt, widths = _brief_ruby_formatter()
+            out[mark.start()] = fmt(word, _MARKED_HEADWORD_NOTES[word.lower()], format_type, widths)
+            continue
         match = _COMPONENT_MARK.fullmatch(word)
         if not match:
             continue
@@ -897,6 +913,12 @@ def _marked_noun_overrides(text, matches, format_type):
               and not _JOINED_ROOT.match(left)
               and text[match.end():match.end() + 1] in ("i", "I")
               and not _JOINED_ROOT.match(text, match.end() + 1)):
+            targets[match.start()] = word
+        # Explicit ide + o + grafi still denotes the idea. Bare @ide@
+        # remains id + e, and longer or separately marked spans keep priority.
+        elif (not gloss and stem == 'ide' and not _JOINED_ROOT.match(left)
+              and re.match(r"(?ai:o@grafi@(?:[ao]j?n?|en?)?)(?![\w@%'’‐‑-])",
+                           text[match.end():])):
             targets[match.start()] = word
         elif (stem in _ISOLATED_ROOTS and not _JOINED_ROOT.match(left)
               and not _JOINED_ROOT.match(text, match.end())):
@@ -2429,8 +2451,10 @@ def _reading_spans(text, format_type):
 # Only whole, unmarked words. Preserve the chemical components pent, okt,
 # the sport polo and all ordinary notes that already match the intended sense.
 _KYOTO_FORM = re.compile(
-    r"(?<![\w@%'’‐‑-])(pent(?:as|is|os|us|u)?|mio|malnovpola|polinoj|polo|okt|areopologoj?n?)"
+    r"(?<![\w@%'’‐‑-])(pent(?:as|is|os|us|u)?|mio|malnovpola|polinoj|polo|okt|areopologoj?n?|"
+    r"(?a:filantrop(?:(?:in(?:et)?|is[mt])(?:[ao]j?n?|en?)|i(?:aj?n?|en?))))"
     r"(?![\w@%‐‑-])", re.I)
+_PHILANTHROPY_NOTES = ('愛', '人間', '女性', '小さい')
 _KYOTO_AREA_NOTES = ('区域', '集合数', '学者')
 _KYOTO_OCTOBER = '１０月'
 
@@ -2446,7 +2470,7 @@ def _kyoto_form_spans(text, format_type):
         key = word.lower()
         if not (word.islower() or word.istitle() or word.isupper()):
             continue
-        if gloss and not (key == 'okt' or key.startswith('areopolog')):
+        if gloss and not (key == 'okt' or key.startswith(('areopolog', 'filantropin'))):
             continue
         left = text[max(0, m.start() - 70):m.start()].split('\n')[-1]
         right = text[m.end():m.end() + 45].split('\n')[0]
@@ -2462,6 +2486,18 @@ def _kyoto_form_spans(text, format_type):
             # Keep are + op + o, and read the specialist as in geo/log/o.
             area, group, specialist = _KYOTO_AREA_NOTES if gloss else ('面ᴬ', '组', '学家')
             parts = ((3, area), (2, group), (1, ''), (3, specialist))
+        elif key.startswith('filantrop'):
+            # Preserve fil + antrop ('love of people'). In particular,
+            # filantrop-in-on does not end in the chemical root non.
+            love, people, female, small = _PHILANTHROPY_NOTES if gloss else ('爱ᶠ', '人ᴬ', '女', '小')
+            parts = ((3, love), (6, people))
+            tail = key[9:]
+            if tail.startswith('in'):
+                parts += ((2, female),)
+                if tail.startswith('inet'):
+                    parts += ((2, small),)
+            elif tail.startswith(('ism', 'ist')):
+                parts += ((3, '主义' if tail.startswith('ism') else '家'),)
         elif key.startswith('pent'):
             if key == 'pent' and not re.match(r"['’][ \t]+nenia\b", right, re.I):
                 continue
