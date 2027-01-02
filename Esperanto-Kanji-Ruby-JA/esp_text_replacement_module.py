@@ -2552,10 +2552,18 @@ _KYOTO_NOTE_WORD = re.compile(
     # Also allow the attested hyphenated adjective post-sendependiĝan.
     r"(?:(?<![\w@%'’‐‑-])|(?<=(?<![\w@%'’‐‑-])post-)(?=sendependiĝan))"
     r"((?a:amorfaj?n?|ateis[mt]oj?n?|esperante|reprezentado|reprezenteblaj)|"
-    r"(?a:sporangioj?n?)|sendepend(?:a[jn]?|e|ec(?:an?|on?)|iĝ(?:an|is|o))|"
+    r"(?a:(?:sporangi|pedagogi)oj?n?)|sendepend(?:a[jn]?|e|ec(?:an?|on?)|iĝ(?:an|is|o))|"
     r"direktivoj|kolektivo|objektivaj?|organiziĝi|kunorganizis|organizanto|recitu)"
     r"(?![\w@%'’‐‑-])", re.I)
+# Kontakto 2026:2, p. 11. A pen name and a pun on bezonas occur only
+# in the exact heading. Ordinary bizono and marked roots stay independent.
+_KYOTO_BYLINE = re.compile(r"(?<![\w@%'’‐‑-])BIZONO[ \t]+BIZONAS[ \t]+VIN!")
+_KYOTO_BYLINE_WORD = re.compile(r"(BIZONO|BIZONAS)")
 _KYOTO_NOTE_PARTS = {
+    **{'pedagogi' + ending: (('pedagogi', '教育学'),)
+       for ending in ('o', 'on', 'oj', 'ojn')},
+    'bizono': (('bizono', '[筆名]ビゾノ'),),
+    'bizonas': (('bizon', '[洒落]必要とする'), ('as', '現在形')),
     **{stem + ending + suffix: ((stem, note),)
        for stem, ending, note in (('amorf', 'a', '無定形の'), ('ateism', 'o', '無神論'),
                                   ('ateist', 'o', '無神論者'))
@@ -2591,7 +2599,11 @@ def _kyoto_note_spans(text, format_type):
     results = {}
     if format_type != 'HTML格式_Ruby文字_大小调整':
         return results
-    for mark in _KYOTO_NOTE_WORD.finditer(text):
+    headings = _KYOTO_BYLINE.finditer(text)
+    matches = list(_KYOTO_NOTE_WORD.finditer(text))
+    for heading in headings:
+        matches.extend(_KYOTO_BYLINE_WORD.finditer(text, heading.start(), heading.end()))
+    for mark in matches:
         word = mark[1]
         if not (word.islower() or word.istitle() or word.isupper()):
             continue
