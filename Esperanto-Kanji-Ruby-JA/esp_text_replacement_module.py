@@ -712,6 +712,13 @@ _MARKED_FLOW = re.compile(
 )
 
 
+# Only the explicit ide + o + grafi sequence disambiguates grafi here.
+# Free @grafi@ can still be the infinitive graf + i.
+_MARKED_IDEOGRAPHY = re.compile(
+    r"(?<![\w@%'’‐‑-])(?ai:@ide@o@grafi@(?:en?)?)(?![\w@%'’‐‑-])"
+)
+
+
 def _reviewed_atom_overrides(text, matches, format_type):
     # Use the marker offset, not just its payload. Both senses of the
     # same token can occur in a sentence. Keep the x spelling of iĝ.
@@ -721,6 +728,9 @@ def _reviewed_atom_overrides(text, matches, format_type):
         root = word.lower()
         if (root in _REVIEWED_ATOMS
                 or (root in _INFLECTED_ATOMS and _ATOM_END.match(text, match.end()))
+                or (root == 'grafi' and format_type != 'HTML格式_Ruby文字_大小调整'
+                    and match.start() >= 6
+                    and _MARKED_IDEOGRAPHY.match(text, match.start() - 6))
                 or (root == 'but' and _VERB_END.match(text, match.end()))):
             targets[match.start()] = word
     if not targets:
@@ -2450,10 +2460,14 @@ def _reading_spans(text, format_type):
 
 # Only whole, unmarked words. Preserve the chemical components pent, okt,
 # the sport polo and all ordinary notes that already match the intended sense.
+# A whole noun can also be a member of a hyphenated compound.
+# Require a letter across each hyphen. Keep the previous boundaries for
+# unrelated forms, standalone marks, numeric identifiers and broken joins.
 _KYOTO_FORM = re.compile(
-    r"(?<![\w@%'’‐‑-])(pent(?:as|is|os|us|u)?|mio|malnovpola|polinoj|polo|okt|areopologoj?n?|"
+    r"(?<![\w@%'’])((?<![‐‑-])(?:pent(?:as|is|os|us|u)?|mio|malnovpola|polinoj|polo|okt|areopologoj?n?|"
     r"(?a:filantrop(?:(?:in(?:et)?|is[mt])(?:[ao]j?n?|en?)|i(?:aj?n?|en?))))"
-    r"(?![\w@%‐‑-])", re.I)
+    r"(?![‐‑-])|(?:(?<![‐‑-])|(?<=[a-zĉĝĥĵŝŭ][‐‑-]))(?a:filantropinoj?n?)"
+    r"(?:(?![‐‑-])|(?=[‐‑-][a-zĉĝĥĵŝŭ])))(?![\w@%])", re.I)
 _PHILANTHROPY_NOTES = ('愛', '人間', '女性', '小さい')
 _KYOTO_AREA_NOTES = ('区域', '集合数', '学者')
 _KYOTO_OCTOBER = '１０月'
@@ -3224,6 +3238,14 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         if format_type == '替换后文字列のみ(仅)保留(简单替换)' or '汉字替换' in format_type:
             reviewed.update(_current_trikromi_renderings(payloads, global_rules))
         if format_type == 'HTML格式_Ruby文字_大小调整':
+            # In a marked noun the kanji rules already select the whole
+            # root fekul. Give it that gloss too, keeping the normal local
+            # lookup of any suffix (notably on). Separate marks stay separate.
+            for word in set(payloads):
+                if re.fullmatch(r'(?ai:fekuloj?n?)', word):
+                    fmt, widths = _brief_ruby_formatter()
+                    reviewed[word] = (fmt(word[:5], _MARKED_HEADWORD_NOTES['fekul'], format_type, widths)
+                                      + safe_replace(word[5:], local_rules))
             # Four approved biological compounds reuse their ordinary gloss, in
             # the requested language. Leave explicit @fag@ and @cit@ alone.
             biological = {}
