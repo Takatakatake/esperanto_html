@@ -310,6 +310,18 @@ _ANTIFON_FORMS = {'antifonojn': ('antifon', 'ojn', 0),
                    'Antifonojn': ('antifon', 'ojn', 1),
                    'ANTIFONOJN': ('antifon', 'OJN', 2)}
 _ANTIFON_WORD = re.compile(r"(?<![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])(antifonojn|Antifonojn|ANTIFONOJN)(?![A-Za-z0-9À-ÖØ-öø-ɏ_@%'’])")
+# The longer pterigon, pterigoj and pterigojn can swallow the initial a.
+# Reuse the ordinary apterig atom (a + pterig for kanji, kiwi for glosses).
+# Keep the independent pterig forms and explicitly marked segments separate.
+_APTERIG_FORMS = {
+    form: ('apterig', ending, case)
+    for ending in ('o', 'on', 'oj', 'ojn')
+    for word in ('apterig' + ending,)
+    for case, form in enumerate((word, word.capitalize(), word.upper()))
+}
+_APTERIG_WORD = re.compile(
+    r"(?<![\w@%'’])(" + '|'.join(_APTERIG_FORMS) + r")(?![\w@%'’])"
+)
 # The ordinary venad atom represents ven + ad. Only explicit @venad@
 # requests the deer. The noun anaso supplies the duck stem and gloss;
 # do not capture bare anas, @an@as, or parts of longer words.
@@ -364,7 +376,7 @@ _LAS_PARTICIPLE_WORD = re.compile(
 _LAS_MARKED = {word: entry for word, entry in _LAS_PARTICIPLES.items()
                if word.lower() not in ('lasitoj', 'lasitojn')}
 _NORMAL_WORD_FORMS = {**_REVIEWED_WORD_FORMS, **_PEC_ADJECTIVES, **_SOMATERI_FORMS, **_ANTIFON_FORMS,
-                      **_VENADO_DUCK_FORMS, **_I_STEM_FORMS, **_LAS_PARTICIPLES}
+                      **_APTERIG_FORMS, **_VENADO_DUCK_FORMS, **_I_STEM_FORMS, **_LAS_PARTICIPLES}
 
 # In safrankolor, afrank and or can otherwise win before safran and kolor.
 # Longer ordinary endings already resolve correctly and keep their normal
@@ -3314,6 +3326,9 @@ def _protect_input_regions(text, skip_tokens, local_tokens, local_rules,
         normal_matches.sort(key=lambda match: match.start())
     if reviewed_local_decompositions and assignment_edition == 'current' and 'antifonojn' in text.lower():
         normal_matches.extend(_ANTIFON_WORD.finditer(text))
+        normal_matches.sort(key=lambda match: match.start())
+    if reviewed_local_decompositions and assignment_edition == 'current' and 'apterigo' in text.lower():
+        normal_matches.extend(_APTERIG_WORD.finditer(text))
         normal_matches.sort(key=lambda match: match.start())
     if reviewed_local_decompositions and assignment_edition == 'current' and (
             'venado' in text.lower() or 'anas' in text.lower() or 'ikon' in text.lower()):
